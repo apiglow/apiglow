@@ -67,7 +67,6 @@
     "health:svg": "node scripts/health/svg-dupes.mjs",
     "health:size": "node scripts/health/size.mjs",
     "health:css": "node scripts/health/css-orphans.mjs",
-    "health:skills": "node scripts/health/audit-skills.mjs",
     "health:specs": "node scripts/health/spec-versions.mjs",
     "check:invariants": "node scripts/check-invariants.mjs",
     "check:dist": "node scripts/check-dist.mjs",

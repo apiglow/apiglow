@@ -1,6 +1,6 @@
 # Spec registry — what we claim, against what is published
 
-Maintained by the `/spec-sync` skill (`.claude/skills/spec-sync/SKILL.md`).
+Maintained by `/audit`.
 One row per format the app claims to support (CLAUDE.md rule 19). Every
 `/spec-sync` run reads this file first and updates it last; it is what makes
 the runs idempotent. `Latest known` is only ever written from a URL fetched
@@ -10,9 +10,8 @@ were judged against the version that column records.
 Detector: `npm run health:specs` (`scripts/health/spec-versions.mjs`) —
 the registry-vs-code arm of the drift check: every version constant in
 `src/` must match this table's `Implemented` column. The online version
-watch is not scriptable and stays a fetch during the run. Like
-`health:skills`, deliberately not part of the `npm run health` aggregate
-(that aggregate is code-health's contract).
+watch is not scriptable and stays a fetch during the run. Deliberately not
+part of the `npm run health` aggregate, which measures code health only.
 
 **Active plan**: none
 

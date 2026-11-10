@@ -1,5 +1,5 @@
 // Shared plumbing for the `health:*` detectors (see
-// .claude/skills/code-health/SKILL.md and docs/registry/code-health-registry.md).
+// docs/registry/code-health-registry.md).
 // Zero dependencies on purpose: each detector answers one narrow question
 // the registry asks, and a general tool would need more configuration to
 // suppress its false positives than these scripts have lines.

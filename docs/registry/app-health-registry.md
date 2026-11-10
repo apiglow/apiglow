@@ -1,6 +1,6 @@
 # App health registry — the critical paths and their guard net
 
-Maintained by the `/app-health` skill (`.claude/skills/app-health/SKILL.md`).
+Maintained by `/audit`.
 One row per critical functional path — a path whose regression is silent
 for the maintainer but fatal for a user. Every `/app-health` run reads this
 file first and updates it last; it is what makes the runs idempotent.

@@ -1,6 +1,6 @@
 # Code health registry — debt dimensions and their baselines
 
-Maintained by the `/code-health` skill (`.claude/skills/code-health/SKILL.md`).
+Maintained by `/audit`.
 One row per debt dimension. Every `/code-health` run re-measures each row
 and compares to `Baseline`; above baseline = new debt = a plan session.
 Baselines only tighten through actual cleanup — never loosen silently

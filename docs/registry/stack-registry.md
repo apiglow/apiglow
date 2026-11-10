@@ -1,7 +1,6 @@
 # Stack registry — the pinned platform, against what is published
 
-Maintained by the `/upgrade-code` skill
-(`.claude/skills/upgrade-code/SKILL.md`). The auditable extension of
+Maintained by `/audit`. The auditable extension of
 CLAUDE.md's "Stack (pinned)" section: one row per dependency and per
 platform dimension. Every `/upgrade-code` run reads this file first and
 updates it last. `Latest known` is only ever written from a source fetched

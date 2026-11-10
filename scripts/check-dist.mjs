@@ -74,7 +74,7 @@ if (bundle.includes('BLOCK_AS_IMPLICIT_KEY')) {
 // `theme.available` silently breaks at the host. 35 is the daisyUI 5.7 set,
 // plus the signature pair (apiglow / apiglow-dark) compiled next to it;
 // a daisyUI bump that changes the set updates this constant deliberately —
-// the upgrade-code ritual already re-checks the count.
+// an `/audit` run already re-checks the count.
 const EXPECTED_THEMES = 37
 const css = readFileSync(join(dist, 'app.css'), 'utf8')
 const themes = new Set(css.match(/\[data-theme=[^\]]*\]/g))

@@ -1,11 +1,10 @@
-// Registry-vs-code arm of `/spec-sync`'s drift check (step 4): every version
+// Registry-vs-code half of the spec drift check: every version
 // constant the code carries must match the `Implemented` column of
 // docs/registry/specs-registry.md. The online half of the check — what is *published* —
 // is not scriptable and stays a fetch during the run.
 //
-// Owned by `/spec-sync`, not by `/code-health` — deliberately absent from the
-// `npm run health` aggregate for the same reason `health:skills` is: that
-// aggregate is code-health's contract.
+// Deliberately absent from the `npm run health` aggregate, which measures
+// code health only.
 import { headline, read, section } from './lib.mjs'
 
 // One entry per registry row whose implemented version exists as a constant
