@@ -744,11 +744,6 @@ function appLayout(
     }
   }
 
-  // Spec selector (multi-spec §4.3): icon button after the brand, followed by
-  // the active spec's title (shell/header.js). Switching = global preference +
-  // home of the new spec as a replacement (no browser history entry), then
-  // reload — same mechanism as the language selector: appLayout wires
-  // everything with no teardown, a hot re-render would force a risky refactor.
   let specSwitcher = null
   if (specsConfig.multi && specsConfig.specs.length > 1) {
     specSwitcher = document.createElement('spec-switcher')
@@ -794,9 +789,6 @@ function appLayout(
     navToggle,
     specSwitcher,
     specTitle,
-    // Both say something about the schema itself rather than offering a
-    // tool: they qualify what the page below is showing, so they travel
-    // with the brand that names it.
     status: [changelogBtn, userOverlayBtn],
     searchField: headerSearchField(() => openSearchPalette(), { compact: specTitle !== null }),
     searchButton: headerSearchButton(() => openSearchPalette()),
@@ -1738,8 +1730,7 @@ function appLayout(
       }
     }
     nav.route = route
-    // A docs page that took over `#/` is the home under its own route too: that
-    // is where its heading anchors point.
+    // The heading anchors of a docs page used as home carry the page's own route.
     markSpecHome(bar, route.type === null || (route.type === 'page' && route.id === homePage?.slug))
     // Leaving the edited step's operation exits editing: saving
     // from another endpoint would write that other endpoint's request.

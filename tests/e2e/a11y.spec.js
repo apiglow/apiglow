@@ -164,7 +164,7 @@ test('home view has no accessibility violations', async ({ page }) => {
 
 test('a multi-spec header has no accessibility violations', async ({ page }) => {
   const fixture = '/tests/e2e/fixtures/app-multi.html'
-  // Offers the stock pair only, on which the contrast floor is not a promise.
+  // The stock themes do not meet the contrast floor.
   await page.route(`**${fixture}`, async (route) => {
     const response = await route.fetch()
     const body = (await response.text()).replaceAll('["light", "dark"]', '["apiglow"]')

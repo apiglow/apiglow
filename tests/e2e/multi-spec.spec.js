@@ -32,13 +32,10 @@ async function switchSpec(page, specId) {
   await expect(page.locator('api-nav a[data-op-id]').first()).toBeAttached()
 }
 
-// The header's link to an API's home. Below sm it is the only one; above, it
-// stands next to the brand — unless the brand already says the same name.
 function specHome(page, title) {
   return page.getByRole('link', { name: `${title} — home page of this API` })
 }
 
-// Same host page, its config edited textually: `[from, to]` pairs.
 async function gotoEdited(page, hash, edits) {
   await page.route(`**${MULTI_PAGE}`, async (route) => {
     const response = await route.fetch()
@@ -61,8 +58,6 @@ function localStorageKeys(page) {
 
 test('the selector switches nav, doc, environments and routes (criterion 1)', async ({ page }) => {
   await gotoMulti(page)
-  // The trigger does not write the spec's title — the link after it does. The
-  // selector only keeps the tooltip, and the brand carries the version.
   await expect(specTrigger(page)).toHaveAttribute('title', /Pets API/)
   await expect(page.locator('header .navbar-start')).toContainText('1.0.0')
   await expect(page.locator('api-nav a[data-op-id="listPets"]')).toBeAttached()
@@ -131,7 +126,6 @@ test('a brand that already says the title is not repeated, at any width', async 
     const named = page.locator('header a:visible', { hasText: 'Pets API' })
     await expect(named, `at ${width} px`).toHaveCount(1)
     await expect(named.getByText('Pets API'), `at ${width} px`).toBeVisible()
-    // Below sm the title link; above, the brand, whose version is on screen.
     await expect(named, `at ${width} px`).toHaveAccessibleName(
       width < 640 ? 'Pets API — home page of this API' : 'Pets API 1.0.0 — home page of this API',
     )
@@ -154,8 +148,7 @@ test('a long title truncates inside the one-line bar, after the brand has yielde
       const right = (el) => el.getBoundingClientRect().right
       const clipped = (el) => el.scrollWidth > el.clientWidth
       return {
-        // One line from sm up. Below, two clamped ones, where a title that fits
-        // already measures a rounding pixel more than its box.
+        // Two clamped lines measure one rounding pixel over even when the title fits.
         truncated: oneLine ? clipped(name) : name.scrollHeight > name.clientHeight + 1,
         brandYielded: !oneLine || clipped(header.querySelector('.navbar-start > a > span')),
         spill: right(node) - header.lastElementChild.getBoundingClientRect().left,
@@ -167,7 +160,7 @@ test('a long title truncates inside the one-line bar, after the brand has yielde
     expect(bar.brandYielded, `brand whole at ${width} px`).toBe(true)
     expect(bar.spill, `over the tools at ${width} px`).toBeLessThanOrEqual(0)
     expect(bar.overflow, `sideways scroll at ${width} px`).toBeLessThanOrEqual(0)
-    // 320 px is below the floor of the single line (header.spec.js).
+    // Below 360 px the bar may wrap (docs/architecture.md §5.16).
     if (width >= 360) expect(bar.height, `wrapped at ${width} px`).toBeLessThanOrEqual(56)
   }
 })
