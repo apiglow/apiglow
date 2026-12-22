@@ -16,7 +16,8 @@
 - [ ] Any new runtime dependency does spec/format work, matches a job we
       want done in full, and is listed in the README with its weight
       (`docs/architecture.md` §14.2); dev deps called out below
-- [ ] Comments follow the policy (non-obvious rationale only)
+- [ ] No comment that the code, its tests or `docs/` already say, and none
+      left in the functions touched (comment policy, `CONTRIBUTING.md`)
 - [ ] If this contradicts a design-rationale entry (`docs/architecture.md`
       §14), it says so explicitly and argues the case
 

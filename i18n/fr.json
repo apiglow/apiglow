@@ -6,6 +6,7 @@
   "announcement.dismiss": "Masquer cette annonce",
   "announcement.dismissed": "Annonce masquée.",
   "spec.select": "Choisir une API",
+  "spec.home": "{title} — page d’accueil de cette API",
   "error.load.network": "Impossible de récupérer le schéma : panne réseau ou restriction CORS sur l'URL du schéma. Ce n'est pas un bug de cette app — le serveur qui héberge le schéma doit autoriser la lecture cross-origin (Access-Control-Allow-Origin).",
   "error.load.http": "L'URL du schéma a répondu HTTP {status}.",
   "error.load.malformed": "Le schéma n'a pas pu être parsé : JSON/YAML invalide ou $ref insoluble.",

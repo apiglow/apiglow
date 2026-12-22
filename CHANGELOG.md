@@ -10,6 +10,11 @@ promotes that section into a numbered one ([`docs/release.md`](docs/release.md))
 
 ## [Unreleased]
 
+### Added
+
+- With several APIs in one installation, the header names the one you are in,
+  next to the selector and on every page; a click on it opens that API's home.
+
 ### Fixed
 
 - The About dialog credits js-yaml, which ships inside the bundle with the

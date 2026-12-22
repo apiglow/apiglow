@@ -32,14 +32,32 @@ async function switchSpec(page, specId) {
   await expect(page.locator('api-nav a[data-op-id]').first()).toBeAttached()
 }
 
+function specHome(page, title) {
+  return page.getByRole('link', { name: `${title} — home page of this API` })
+}
+
+async function gotoEdited(page, hash, edits) {
+  await page.route(`**${MULTI_PAGE}`, async (route) => {
+    const response = await route.fetch()
+    let body = await response.text()
+    for (const [from, to] of edits) body = body.replace(from, to)
+    await route.fulfill({ response, body })
+  })
+  await gotoMulti(page, hash)
+}
+
+const gotoRenamed = (page, { title, productName }) =>
+  gotoEdited(page, '#/s/pets/op/listPets', [
+    ['"title": "Pets API"', `"title": ${JSON.stringify(title)}`],
+    ['"E2E Multi Docs"', JSON.stringify(productName)],
+  ])
+
 function localStorageKeys(page) {
   return page.evaluate(() => Object.keys(window.localStorage))
 }
 
 test('the selector switches nav, doc, environments and routes (criterion 1)', async ({ page }) => {
   await gotoMulti(page)
-  // The trigger no longer names the spec — the brand does that, and carries its
-  // version. The selector only keeps the tooltip.
   await expect(specTrigger(page)).toHaveAttribute('title', /Pets API/)
   await expect(page.locator('header .navbar-start')).toContainText('1.0.0')
   await expect(page.locator('api-nav a[data-op-id="listPets"]')).toBeAttached()
@@ -62,7 +80,7 @@ test('the selector switches nav, doc, environments and routes (criterion 1)', as
 })
 
 test('the header branding follows the active spec, with fallback to the root', async ({ page }) => {
-  const brand = page.locator('header .navbar-start a')
+  const brand = page.locator('header .navbar-start a').first()
   await gotoMulti(page)
   // pets declares nothing: root name, no logo. The version badge
   // lives in the brand in multi-spec too, hence the contains.
@@ -72,6 +90,79 @@ test('the header branding follows the active spec, with fallback to the root', a
   await switchSpec(page, 'billing')
   await expect(brand).toContainText('Billing Docs')
   await expect(brand.locator('img')).toHaveAttribute('src', '/tests/e2e/fixtures/billing.svg')
+})
+
+test('the header names the active API, one click from its home', async ({ page }) => {
+  await gotoMulti(page, '#/s/pets/op/listPets')
+  const pets = specHome(page, 'Pets API')
+  await expect(pets).toBeVisible()
+  await expect(pets).toHaveText('Pets API')
+  await expect(pets).not.toHaveAttribute('aria-current')
+
+  await pets.click()
+  await expect(page.locator('main h1')).toHaveText('E2E Test API')
+  expect(page.url()).toMatch(/#\/s\/pets\/$/)
+  await expect(pets).toHaveAttribute('aria-current', 'page')
+
+  await switchSpec(page, 'billing')
+  await expect(specHome(page, 'Billing API')).toBeVisible()
+  await expect(pets).toHaveCount(0)
+})
+
+test('a docs page that is the home stays marked as such under its anchors', async ({ page }) => {
+  await gotoEdited(page, '#/s/pets/', [
+    ['"slug": "pagination"', '"slug": "pagination", "home": true'],
+  ])
+  await expect(specHome(page, 'Pets API')).toHaveAttribute('aria-current', 'page')
+  await page.locator('h2#cursors a.md-anchor').click()
+  await expect(page).toHaveURL(/#\/s\/pets\/page\/pagination\/cursors$/)
+  await expect(specHome(page, 'Pets API')).toHaveAttribute('aria-current', 'page')
+})
+
+test('a brand that already says the title is not repeated, at any width', async ({ page }) => {
+  await gotoRenamed(page, { title: 'Pets API', productName: 'Pets API' })
+  for (const width of [360, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const named = page.locator('header a:visible', { hasText: 'Pets API' })
+    await expect(named, `at ${width} px`).toHaveCount(1)
+    await expect(named.getByText('Pets API'), `at ${width} px`).toBeVisible()
+    await expect(named, `at ${width} px`).toHaveAccessibleName(
+      width < 640 ? 'Pets API — home page of this API' : 'Pets API 1.0.0 — home page of this API',
+    )
+  }
+})
+
+test('a long title truncates inside the one-line bar, after the brand has yielded', async ({
+  page,
+}) => {
+  const title = 'Historical wagers and settlements – partner reporting API'
+  await gotoRenamed(page, { title, productName: 'Contoso Developer Documentation' })
+  const link = specHome(page, title)
+  await expect(link).toHaveAttribute('title', new RegExp(title))
+  for (const width of [320, 360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(link, `at ${width} px`).toBeVisible()
+    const bar = await link.evaluate((node, oneLine) => {
+      const header = node.closest('header')
+      const name = node.firstElementChild
+      const right = (el) => el.getBoundingClientRect().right
+      const clipped = (el) => el.scrollWidth > el.clientWidth
+      return {
+        // Two clamped lines measure one rounding pixel over even when the title fits.
+        truncated: oneLine ? clipped(name) : name.scrollHeight > name.clientHeight + 1,
+        brandYielded: !oneLine || clipped(header.querySelector('.navbar-start > a > span')),
+        spill: right(node) - header.lastElementChild.getBoundingClientRect().left,
+        height: header.offsetHeight,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    }, width >= 640)
+    expect(bar.truncated, `whole at ${width} px`).toBe(true)
+    expect(bar.brandYielded, `brand whole at ${width} px`).toBe(true)
+    expect(bar.spill, `over the tools at ${width} px`).toBeLessThanOrEqual(0)
+    expect(bar.overflow, `sideways scroll at ${width} px`).toBeLessThanOrEqual(0)
+    // Below 360 px the bar may wrap (docs/architecture.md §5.16).
+    if (width >= 360) expect(bar.height, `wrapped at ${width} px`).toBeLessThanOrEqual(56)
+  }
 })
 
 test('a deep-link to a non-selected spec loads it directly (criterion 2)', async ({ page }) => {
@@ -184,6 +275,7 @@ test('single spec: bare routes, unprefixed keys, no selector (criterion 3)', asy
   expect(page.url()).toContain('#/op/getPet')
   expect(page.url()).not.toContain('#/s/')
   await expect(page.locator('spec-switcher summary')).toHaveCount(0)
+  await expect(page.locator('header .navbar-start a')).toHaveCount(1)
   const keys = await localStorageKeys(page)
   expect(keys).toContain('apidoc:environments')
   expect(keys.filter((k) => k.includes(':pets:'))).toEqual([])

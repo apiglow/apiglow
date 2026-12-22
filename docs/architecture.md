@@ -1656,7 +1656,7 @@ standard size fields (§5.7).
 resolved — `app.js` stays the only module reading the host config (rule 10).
 
 **Four zones, and the order is the reading**: which document (burger, brand,
-version, spec selector, status badges) · how to find something in it (the
+version, spec selector and active spec's title, status badges) · how to find something in it (the
 search trigger) · what to act on it with (copy for AI, environment, history,
 import) · the app itself. A 1 px rule stands between them, and the acting zone
 is where the one coloured control lives — the environment selector,
@@ -1677,6 +1677,14 @@ lg, the API name at sm — but
 only when a logo can stand in for it — and the environment's name at sm, where
 the colour that identifies it is already doing the work. Nothing that goes is
 lost: each survives in an accessible name, a tooltip, or the home page.
+
+**In multi-spec the active spec's title is what the bar keeps**
+([multi-spec.md §3](multi-spec.md)). The product name shrinks before it does,
+and the search field and the version each wait one breakpoint more (xl) before
+taking their room. Below sm the brand steps aside altogether — it and the title
+are the same link — and the title may take two short lines, which is what keeps
+the bar to one row in the 40 px or so it has at 360 px. At 320 px there is no
+room left beside the selector, and the title wraps under it.
 
 **The search trigger exists at every width**: a field from md up, an icon
 below. It used to start at lg, which left the phone with no search in the bar
