@@ -261,11 +261,24 @@ dated decisions into a tracked file reintroduces the debt on its next run.
 
 ## Comment policy
 
-Only write comments that carry information not deducible from the code: a
-subtlety, a non-obvious behavior, the reason for a choice, a workaround.
-No paraphrase comments (a class docblock repeating the class name,
-`// fetch the client`, …). The existing comments are the project's design
-record — don't strip them, and hold new code to the same bar.
+No comment by default. One is written only when both hold:
+
+- **it is indispensable**: without it, the next person to edit the line would
+  break something or undo it by mistake (a browser quirk, a workaround, an
+  order that matters, a magic value);
+- **it cannot be guessed** from the code, its names, its tests or `docs/`.
+
+It then says that one fact, in one or two lines. What goes in `docs/` or in
+the commit message, never in a comment: the design rationale, the alternative
+rejected, the layout explained, how it used to be. A comment that restates a
+documented rule is a duplicate, even with its `§` reference.
+
+Not concerned, because a tool reads them: JSDoc types, and directives such as
+`biome-ignore`, `@vite-ignore`, `@acceptable-debt`.
+
+Existing comments get no exemption: a change deletes the ones that fail this
+test in the functions it touches. A fact worth keeping that only a comment held
+moves to `docs/`.
 
 ## i18n layout
 

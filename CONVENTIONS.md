@@ -40,7 +40,8 @@ choices those documents don't spell out.
 - Early return over nested conditionals.
 - No abstraction with a single call site.
 - Errors are surfaced or logged once at the boundary, never swallowed.
-- Comments carry only what the code cannot (policy in CONTRIBUTING.md);
+- No comment unless indispensable and not guessable from the code or the docs
+  (policy in CONTRIBUTING.md);
   formatting is whatever Biome produces and is never discussed.
 
 ## Frozen public surfaces

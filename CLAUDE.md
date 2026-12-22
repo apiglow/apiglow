@@ -297,9 +297,13 @@ the next task reads the same text.
   `prose/b/`, and `/dev` removes the shipped blueprint there as well as from
   its worktree. Commit subjects carry no `[bp:…]` tag, commit bodies no
   `Decided-for-you:` or `Flagged-for-you:` line.
-- Comments carry only non-obvious rationale (comment policy in
-  `CONTRIBUTING.md`). Existing comments are the design record — never strip
-  them in a refactor.
+- **No comment by default.** One is written only when it is indispensable (the
+  next editor would break something without it) and cannot be guessed from the
+  code, its tests or `docs/`: one or two lines, that fact alone. Rationale goes
+  in `docs/` or the commit message. JSDoc types and tool directives are not
+  concerned. A change deletes the comments that fail this in the functions it
+  touches; a comment that fails it is a finding in review (comment policy in
+  `CONTRIBUTING.md`).
 - Snapshots: regenerate deliberately and review the diff; never a blind
   `-u`.
 - e2e validates the packed tarball: after touching the build config,
