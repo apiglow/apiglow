@@ -45,7 +45,6 @@ describe('operation-unsecured', () => {
       }),
     )
     expect(result).toMatchObject({ checks: 2, findings: [] })
-    // One info check (GET) and one warning check (POST).
     expect(result.weight).toBeGreaterThan(0)
     const getOnly = run(
       operationUnsecured,
@@ -85,7 +84,6 @@ describe('operation-unsecured', () => {
             delete: op(),
             additionalOperations: { SEARCH: op(), PURGE: op() },
           },
-          // Secured on its own: passes.
           '/b': { post: op({ security: [{ key: [] }] }) },
         },
       }),
@@ -161,7 +159,6 @@ describe('operation-unsecured', () => {
         params: { access: 'omitted' },
       }),
     ])
-    // With no scheme either, the document documents no authentication at all.
     const bare = run(operationUnsecured, doc({ security: [], paths: { '/a': { put: op() } } }))
     expect(bare.findings).toEqual([
       expect.objectContaining({
@@ -232,7 +229,6 @@ describe('operation-unsecured', () => {
   })
 
   it('checks per operation as soon as a scheme or a security list exists', () => {
-    // Schemes declared, never required: every operation is open by omission.
     const declaredOnly = run(
       operationUnsecured,
       doc({ components: { securitySchemes: schemes }, paths: { '/a': { post: op() } } }),
@@ -240,7 +236,6 @@ describe('operation-unsecured', () => {
     expect(declaredOnly.findings).toEqual([
       expect.objectContaining({ location: 'POST /a', severity: 'warning' }),
     ])
-    // A requirement on one operation, no scheme: the others are omissions.
     const oneSecured = run(
       operationUnsecured,
       doc({
@@ -302,8 +297,6 @@ describe('secured-op-errors', () => {
         params: { missing: '401 / 403' },
       }),
     ])
-    // One that does document a refusal turns the others back into findings
-    // of their own.
     document.paths['/c'] = { get: { responses: { ...okResponse, 403: { description: 'No' } } } }
     expect(run(securedOpErrors, document).findings.map((f) => f.location)).toEqual([
       'GET /a',
@@ -372,7 +365,6 @@ describe('secured-op-errors', () => {
       }),
       expect.objectContaining({ location: 'GET /c', dataPath: '/paths/~1c/get/responses/401' }),
     ])
-    // Three operations documenting a 401, one component check + one inline.
     expect(result.checks).toBe(5)
   })
 

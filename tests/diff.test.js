@@ -138,8 +138,6 @@ describe('local schema diff', () => {
   })
 
   it('fingerprints a truly cyclic schema without looping', async () => {
-    // The normalized model reproduces $ref circularity (cf. model.test.js):
-    // the fingerprint must terminate and stay stable across loads.
     const load = async () =>
       operationFingerprints(
         buildModel(
@@ -153,14 +151,7 @@ describe('local schema diff', () => {
     expect(diff.byOp).toEqual({})
   })
 
-  // Algorithmic safeguard: a node's fingerprint must depend only on its
-  // subtree, so it must be memoizable. A version where a cycle disqualifies
-  // the memo re-walks shared subtrees on every reference and blows up —
-  // this case took 2.9s in the browser on a real schema.
   it('stays linear on a recursive schema whose subtrees are massively shared', () => {
-    // Exact shape of a real dereferenced schema: a DAG (the same sub-schema
-    // referenced several times per level) closed off by a recursive $ref. Without
-    // a valid memo, each level triples the work — 3^12 traversals here.
     const bottom = { kind: 'object', properties: [{ name: 'leaf', schema: { kind: 'string' } }] }
     let node = bottom
     for (let depth = 0; depth < 12; depth += 1) {
@@ -195,12 +186,9 @@ describe('local schema diff', () => {
     const elapsed = performance.now() - startedAt
 
     expect(fingerprints).toHaveLength(3)
-    // All operations share the same structure: same field fingerprint,
-    // proof that the memo did serve across operations.
     const fieldKey = 'param:query:filter'
     const distinct = new Set(fingerprints.map((op) => op.fields[fieldKey]))
     expect(distinct.size).toBe(1)
-    // Loose bound: we're looking for combinatorial explosion, not the millisecond.
     expect(elapsed, `${Math.round(elapsed)} ms`).toBeLessThan(1000)
   })
 

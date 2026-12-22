@@ -2,10 +2,6 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { readDocument } from '../src/openapi/read-document.js'
 
-// The tolerant reader (docs/architecture.md §14.21): whatever state a text is
-// in, the best document it holds and what is wrong with it, line and column.
-
-// What the reader says of a text; its `ast` is the CLI's positions' business.
 const read = (name) => {
   const { document, problems } = readDocument(
     readFileSync(new URL(`fixtures/broken/${name}`, import.meta.url), 'utf8'),
@@ -58,8 +54,6 @@ describe('readDocument on broken files', () => {
   })
 
   it('reads a valid file js-yaml refused, without a problem', () => {
-    // A `|+` block whose only line is blank: valid YAML, and the shape the
-    // OpenAI description has.
     const result = read('keep-chomp.yaml')
     expect(result.document.paths['/a'].get.description).toBe('\n')
     expect(result.problems).toEqual([])

@@ -70,8 +70,6 @@ describe('parameter-described', () => {
   })
 
   it('counts a parameter shared by several operations once', () => {
-    // What dereferencing a `$ref`'d component parameter produces: one object,
-    // reached from two operations.
     const shared = { name: 'petId', in: 'path', required: true }
     const result = run(
       parameterDescribed,
@@ -146,11 +144,9 @@ describe('property-described', () => {
       dataPath: '/components/schemas/Pet/properties',
       params: { count: 1, names: 'id' },
     })
-    // One gap out of three costs the schema part of its check, not all of it.
     expect(result.passedWeight).toBeCloseTo(1 + (1 - Math.sqrt(1 / 3)), 5)
   })
 
-  // What code generators emit for every property: the name, title-cased.
   it('does not count the name read back as a title or a description', () => {
     const result = run(
       propertyDescribed,
@@ -329,8 +325,6 @@ describe('response-example', () => {
     expect(result).toMatchObject({ checks: 1, findings: [] })
   })
 
-  // A PDF, an export: the doc shows no sample of a file, and no example stands
-  // for its bytes.
   it('has nothing to check on a file response', () => {
     for (const content of [
       { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },

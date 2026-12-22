@@ -4,11 +4,6 @@ import { docsMarkdownToHtml, stripFrontmatter } from '../src/docs/markdown.js'
 import { setDocsPageIndex } from '../src/docs/pages.js'
 import { setRouteSpecId } from '../src/router.js'
 
-// docs/docs-pages.md §4.1–4.3 — the markdown half of a docs page. What the
-// DOM does with the output (callout boxes, tablists) is e2e's job; what
-// matters here is that the HTML carries what the decorators need, and that
-// everything degrades to legible markup without them.
-
 describe('frontmatter (§4.1)', () => {
   it('strips a leading YAML block', () => {
     expect(stripFrontmatter('---\ntitle: Guide\ntags: [a]\n---\n# Guide\n')).toBe('# Guide\n')
@@ -109,8 +104,6 @@ describe('page references (§4.4)', () => {
   })
 })
 
-// §4.6 — MDX-shaped syntax, our own parser. The contract lives here because
-// the parser is pure; what the DOM does with a prose tablist is e2e's job.
 describe('prose components (§4.6)', () => {
   const container = (tag, children) => `<${tag}>\n\n${children}\n\n</${tag}>\n`
 
@@ -160,7 +153,6 @@ describe('prose components (§4.6)', () => {
     expect(html).toContain('<p class="md-step-title">Install</p>')
     expect(html).toContain('<code class="language-bash">npm i')
     expect(html).not.toContain('<h')
-    // The second step declares no title, and gets none rather than an empty one.
     expect(html.match(/md-step-title/g)).toHaveLength(1)
   })
 
@@ -174,7 +166,6 @@ describe('prose components (§4.6)', () => {
     expect(html).toContain('<div class="md-prose-tabs" data-prose-tabs>')
     expect(html).toContain('<section data-tab-label="Cloud">')
     expect(html).toContain('<section data-tab-label="Self-hosted">')
-    // Full markdown inside a panel: the callout marker reaches the decorator.
     expect(html).toContain('[!NOTE]')
   })
 
@@ -190,7 +181,6 @@ describe('prose components (§4.6)', () => {
   it('is not our token when a required attribute is missing', () => {
     const source = container('Cards', '<Card title="No destination">\nx\n</Card>')
     expect(docsMarkdownToHtml(source)).not.toContain('md-cards')
-    // Degraded, not swallowed: the prose inside survives to the sanitizer.
     expect(docsMarkdownToHtml(source)).toContain('x')
   })
 
@@ -239,9 +229,6 @@ describe('prose components (§4.6)', () => {
 })
 
 describe('callouts (§4.2)', () => {
-  // The marker survives to the DOM, where the decorator reads it: marked
-  // renders GFM alerts as ordinary blockquotes, which is exactly the fallback
-  // the syntax was chosen for.
   it('renders as a blockquote carrying its marker', () => {
     const html = docsMarkdownToHtml('> [!WARNING]\n> Rate limits apply.')
     expect(html).toContain('<blockquote>')

@@ -3,8 +3,6 @@ import { gradeFor, shareCredit } from '../src/audit/constants.js'
 import { auditSchema, createAuditContext, runRule } from '../src/audit/engine.js'
 import { auditContext, auditInput, doc, okResponse } from './audit-context.js'
 
-// Synthetic rules: the scoring must be verifiable without depending on what
-// the real ruleset happens to find in a fixture.
 const failing = (id, category, severity, count = 1) => ({
   id,
   category,
@@ -52,8 +50,6 @@ describe('audit context', () => {
                   '{$request.body#/callbackUrl}': {
                     post: {
                       responses: okResponse,
-                      // Nesting stops here: a callback's own callbacks are not
-                      // collected, and a circular $ref would make them endless.
                       callbacks: { onNested: { '{$url}': { post: { responses: okResponse } } } },
                     },
                   },
@@ -68,8 +64,6 @@ describe('audit context', () => {
       ['operation', 'subscribe', '/paths/~1subscribe/post'],
       [
         'callback',
-        // The parent's key: a finding on a callback deep-links to the page that
-        // renders it.
         'subscribe',
         '/paths/~1subscribe/post/callbacks/onEvent/{$request.body#~1callbackUrl}/post',
       ],
@@ -143,7 +137,6 @@ describe('audit context', () => {
       { hide: ['reset'] },
     )
     expect(ctx.operations).toHaveLength(2)
-    // A finding on the hidden operation carries no link, and says so.
     const rule = {
       id: 'target-hidden',
       category: 'correctness',
@@ -181,7 +174,6 @@ describe('audit context', () => {
       auditInput(
         doc({
           components: { schemas: { Pet: pet } },
-          // Dereferenced document: the operation points at the very same object.
           paths: {
             '/pets': {
               get: { responses: { 200: { content: { 'application/json': { schema: pet } } } } },
@@ -244,7 +236,6 @@ describe('audit scoring', () => {
     expect(shareCredit(15, 15)).toBe(0)
     expect(shareCredit(1, 15)).toBeCloseTo(0.742, 3)
     expect(shareCredit(10, 15)).toBeCloseTo(0.184, 3)
-    // Each next failing item costs less than the one before.
     const costs = [1, 2, 3, 4].map((k) => shareCredit(k - 1, 15) - shareCredit(k, 15))
     expect(costs).toEqual([...costs].sort((a, b) => b - a))
     expect(shareCredit(0, 0)).toBe(1)
@@ -266,7 +257,6 @@ describe('audit scoring', () => {
   })
 
   it('weighs a check by its rule severity', () => {
-    // error (3) failed, info (1) passed → 1 point out of 4.
     const report = auditSchema(auditInput(minimal()), [
       failing('e', 'correctness', 'error'),
       passing('i', 'correctness', 'info'),
@@ -299,7 +289,6 @@ describe('audit scoring', () => {
       failing('b', 'correctness', 'error'),
       passing('c', 'consistency', 'info'),
     ])
-    // correctness 75 %, consistency 100 % → 88 → B.
     expect(report.score).toBe(88)
     expect(report.grade).toBe('B')
     expect(report.openapi).toBe('3.1.0')
@@ -370,7 +359,6 @@ describe('audit report', () => {
             contact: { email: 'api@example.com' },
             license: { name: 'MIT' },
           },
-          // `example.com` is documentation's own placeholder host (server-placeholder).
           servers: [{ url: 'https://api.audit.test' }],
           tags: [{ name: 'pets', description: 'Everything about pets.' }],
           paths: {
@@ -425,7 +413,6 @@ describe('audit report', () => {
     expect(report.counts.total).toBe(0)
     expect(report.score).toBe(100)
     expect(report.grade).toBe('A')
-    // Nothing is deprecated, so no deprecation check applies.
     expect(report.categories.map((c) => c.id)).toEqual([
       'correctness',
       'security',

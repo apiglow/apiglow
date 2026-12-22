@@ -9,10 +9,6 @@ import {
 } from '../src/audit/baseline.js'
 import { gateResults } from '../src/audit/gate.js'
 
-// What `apiglow audit` gates a CI job on (docs/audit.md §8.2–§8.3): the
-// baseline that separates new findings from accepted ones, and the checks
-// that turn a report into a pass or a fail.
-
 const finding = (ruleId, dataPath, severity = 'warning') => ({
   ruleId,
   severity,
@@ -61,7 +57,6 @@ describe('audit baseline', () => {
     })
     expect(fresh.map((f) => f.dataPath)).toEqual(['/paths/~1pets/delete'])
     expect(marked.categories[0].findings.map((f) => f.known ?? false)).toEqual([true, false])
-    // Every finding is still in the report: a baseline is not an ignore list.
     expect(marked.categories[0].findings).toHaveLength(2)
   })
 

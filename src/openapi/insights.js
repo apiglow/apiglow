@@ -1,24 +1,6 @@
-// Network insights (docs/network-insights.md): what the browser already knows
-// about a send, read back as facts — recognized response headers (§4.1), the
-// Resource Timing snapshot (§5.1), and the verdict of a failure that never
-// produced an HTTP response (§3).
-//
-// No DOM and no wording here: every parser returns data, rendering owns the
-// strings (rule 9). Every browser fact enters as an argument, so the same
-// functions serve a fresh response and an archived history entry — which is
-// what lets header insights be recomputed at render time instead of stored
-// (spec decision 3).
-
 import { isBlockedAsMixedContent } from './mixed-content.js'
 
-// ---------------------------------------------------------------------------
-// §4.1 Response header registry
-// ---------------------------------------------------------------------------
-
-// One entry per family, one parser each; the order is the order insights come
-// back in, and therefore the chip order of the strip. A parser returns null
-// when it recognizes nothing — a malformed value yields no insight, never a
-// broken one (§4.1).
+// Array order is the order of the chips on screen.
 const HEADER_FAMILIES = [
   { kind: 'rate-limit', parse: parseRateLimit },
   { kind: 'retry-after', parse: parseRetryAfter },
@@ -28,21 +10,17 @@ const HEADER_FAMILIES = [
   { kind: 'validators', parse: parseValidators },
 ]
 
-// Safe methods, the only ones the two §4.2 actions are offered on (decision 5).
 const REPLAYABLE_METHODS = ['GET', 'HEAD']
 
-// Rate-limit fields: IETF draft name first, legacy `X-` variant as fallback.
 const RATE_LIMIT_LIMIT = ['ratelimit-limit', 'x-ratelimit-limit']
 const RATE_LIMIT_REMAINING = ['ratelimit-remaining', 'x-ratelimit-remaining']
 const RATE_LIMIT_RESET = ['ratelimit-reset', 'x-ratelimit-reset']
 
-// Quota nearly exhausted — the threshold that turns the chip's tone to warning.
 const RATE_LIMIT_LOW_RATIO = 0.1
 
-// `Retry-After` is only a fact on the two statuses that define it.
 const RETRY_AFTER_STATUSES = [429, 503]
 
-// Ordered by how specific the id is: a W3C trace context beats a vendor id.
+// Most specific first: the first header found wins.
 const CORRELATION_HEADERS = [
   'traceparent',
   'x-request-id',
@@ -51,8 +29,6 @@ const CORRELATION_HEADERS = [
   'cf-ray',
 ]
 
-// RFC 8288 rels worth an action or a mention, in the order the strip wants
-// them. `previous` is the IANA-registered spelling of `prev`; servers use both.
 const PAGINATION_RELS = ['next', 'prev', 'first', 'last']
 const REL_ALIASES = { previous: 'prev' }
 
@@ -85,9 +61,6 @@ export function analyzeResponseHeaders(
   return insights
 }
 
-// → get('ratelimit-reset', 'x-ratelimit-reset'), first non-empty wins.
-// Duplicate names are joined the way `Headers.entries()` would have: a `Link`
-// header sent twice must parse as the single list it is.
 function headerReader(headers) {
   const byName = new Map()
   for (const pair of Array.isArray(headers) ? headers : []) {
@@ -133,8 +106,8 @@ function parseDeprecation({ get }) {
   return { deprecated, deprecatedDate, sunsetDate }
 }
 
-// Three forms in the wild: the RFC 9745 structured Date (`@1735689600`), the
-// boolean of the earlier drafts, and the HTTP-date of the drafts in between.
+// Three forms are in use: the RFC 9745 date (`@1735689600`), and the boolean and HTTP-date of
+// earlier drafts.
 function parseDeprecationHeader(raw) {
   const none = { deprecated: false, deprecatedDate: null }
   if (!raw) return none
@@ -153,9 +126,7 @@ function parsePagination({ get, url, method }) {
   return { links, followable: REPLAYABLE_METHODS.includes(method) }
 }
 
-// Bounded by the angle brackets rather than split on commas: a cursor URL may
-// well contain one. Everything between a `>` and the next `<` is that link's
-// parameter list.
+// Delimited by the angle brackets, not split on commas: a cursor URL may contain one.
 const LINK_VALUE = /<([^>]*)>([^<]*)/g
 const LINK_REL = /;\s*rel\s*=\s*(?:"([^"]*)"|([^";,\s]+))/i
 
@@ -167,7 +138,6 @@ function parseLinkHeader(raw, base) {
     if (!rels) continue
     const resolved = absoluteHttpUrl(target, base)
     if (!resolved) continue
-    // A link-value may carry several rels; only the recognized ones interest us.
     for (const token of (rels[1] ?? rels[2]).trim().toLowerCase().split(/\s+/)) {
       const rel = REL_ALIASES[token] ?? token
       if (PAGINATION_RELS.includes(rel) && !found.has(rel)) found.set(rel, resolved)
@@ -179,8 +149,6 @@ function parseLinkHeader(raw, base) {
   }))
 }
 
-// The server built these URLs, so they are followed literally — but a `Link`
-// pointing at `javascript:` or `data:` never becomes a button (rule 5).
 function absoluteHttpUrl(target, base) {
   try {
     const url = new URL(target.trim(), base || undefined)
@@ -201,16 +169,12 @@ function parseCorrelation({ get }) {
 function parseValidators({ get, method }) {
   const etag = get('etag')
   const raw = get('last-modified')
-  // Kept only when it parses: an unusable date would offer an
-  // `If-Modified-Since` the server can only reject.
   const lastModified = httpDate(raw) === null ? null : raw
   if (!etag && !lastModified) return null
-  // Precedence, and what the conditional replay sends: `If-None-Match` when an
-  // ETag exists, `If-Modified-Since` otherwise (§4.2).
   return { etag: etag ?? null, lastModified, replayable: REPLAYABLE_METHODS.includes(method) }
 }
 
-// A leading integer, tolerating the IETF quota-policy tail (`100, 100;w=60`).
+// Tolerates the quota-policy tail of the IETF drafts: `100, 100;w=60`.
 const LEADING_INTEGER = /^\s*(\d+)\s*(?:[,;][\s\S]*)?$/
 
 function integer(raw) {
@@ -218,9 +182,8 @@ function integer(raw) {
   return match ? Number(match[1]) : null
 }
 
-// `RateLimit-Reset` is delta-seconds in the IETF draft, but the legacy
-// `X-RateLimit-Reset` is a Unix timestamp at most large APIs. No delta is
-// decades long, so the magnitude tells the two apart unambiguously.
+// The IETF `RateLimit-Reset` is delta-seconds, but `X-RateLimit-Reset` is often a Unix timestamp:
+// only the magnitude tells them apart.
 const EPOCH_SECONDS_FLOOR = 1e9
 const EPOCH_MILLIS_FLOOR = 1e12
 
@@ -232,7 +195,6 @@ function countdown(raw, now) {
   return value
 }
 
-// `Retry-After`: delta-seconds or HTTP-date (RFC 9110).
 function delaySeconds(raw, now) {
   if (!raw) return null
   if (/^\d+$/.test(raw)) return Number(raw)
@@ -245,15 +207,9 @@ function httpDate(raw) {
   return Number.isNaN(parsed) ? null : parsed
 }
 
-// Never negative: a target already past is "now", not a countdown running
-// backwards.
 function fromNow(instant, now) {
   return instant === null ? null : Math.max(0, Math.round((instant - now) / 1000))
 }
-
-// ---------------------------------------------------------------------------
-// §5.1 Transfer snapshot
-// ---------------------------------------------------------------------------
 
 /**
  * Reads a PerformanceResourceTiming entry into a storable snapshot.
@@ -266,9 +222,8 @@ export function extractTransfer(entry) {
   const transferSize = byteCount(entry.transferSize)
   const encodedBodySize = byteCount(entry.encodedBodySize)
   const decodedBodySize = byteCount(entry.decodedBodySize)
-  // Cross-origin without `Timing-Allow-Origin`, every size reads 0 — which is
-  // indistinguishable from "no data", so it is treated as none (decision 2).
-  // `nextHopProtocol` survives some of those cases and is kept alone.
+  // Cross-origin without `Timing-Allow-Origin`, every size reads 0: that means unknown, not
+  // empty.
   if (encodedBodySize === 0 && transferSize === 0) return protocol ? { protocol } : null
   return {
     protocol,
@@ -279,8 +234,6 @@ export function extractTransfer(entry) {
   }
 }
 
-// `deliveryType` states it outright where it exists; elsewhere, a body that
-// arrived without crossing the wire is the signature of a cache hit.
 function isFromCache(entry, transferSize, encodedBodySize) {
   if ('deliveryType' in entry) return entry.deliveryType === 'cache'
   return transferSize === 0 && encodedBodySize > 0
@@ -290,12 +243,6 @@ function byteCount(value) {
   return Number.isFinite(value) && value > 0 ? Math.round(value) : 0
 }
 
-// ---------------------------------------------------------------------------
-// §3 Failure diagnosis
-// ---------------------------------------------------------------------------
-
-// Long enough for a cold TLS handshake, short enough that the verdict arrives
-// while the user is still looking at the error (§3.1).
 const PROBE_TIMEOUT_MS = 5000
 
 /**
@@ -328,8 +275,6 @@ export async function diagnoseFailure({
   return verdict((await isReachable(url, probe, timeoutMs)) ? 'cors' : 'unreachable')
 }
 
-// The timeout lives here rather than in the probe: an injected probe that never
-// settles must time out like a real one, and the caller only has to say how long.
 async function isReachable(url, probe, timeoutMs) {
   const controller = new AbortController()
   let timer
@@ -352,10 +297,7 @@ async function isReachable(url, probe, timeoutMs) {
   }
 }
 
-// Safe by construction (decision 4): one GET, no headers, no body, no
-// credentials, and `no-cors` so the opaque response only ever proves that
-// something answered. `no-store` because a cached answer would prove nothing
-// about reachability now.
+// `no-store`: a cached answer would not prove that the server is reachable now.
 function noCorsProbe(url, { signal }) {
   return globalThis.fetch(url, {
     method: 'GET',

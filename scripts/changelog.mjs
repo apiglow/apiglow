@@ -1,11 +1,3 @@
-// CHANGELOG.md is the single source for both the file a reader clones and the
-// body of the GitHub Release (docs/release.md). Two operations on one parser:
-// promote what accumulated under `Unreleased` into a numbered section, and read
-// a section back out.
-//
-// A prerelease never consumes the Unreleased section: an `-rc.N` ships the same
-// notes as the version it rehearses, and the notes stay pending until the real
-// number goes out.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -20,8 +12,6 @@ function repoUrl() {
   return pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '')
 }
 
-// A section runs from its own `## [x]` heading to the next one, or to the link
-// reference block that closes the file.
 function sections(text) {
   const lines = text.split('\n')
   const heads = []
@@ -33,7 +23,6 @@ function sections(text) {
   const end = refsAt === -1 ? lines.length : refsAt
   return heads.map((head, i) => ({
     ...head,
-    // Body excludes the heading itself and stops before the next section.
     body: lines.slice(head.start + 1, heads[i + 1]?.start ?? end),
   }))
 }
@@ -46,8 +35,6 @@ export function section(version) {
   return found.body.join('\n').trim()
 }
 
-// The reference block is rebuilt from the versions the document declares, so a
-// promoted section can never leave a dangling or stale link behind.
 function withRefs(lines, versions) {
   const url = repoUrl()
   const body = lines.filter((line) => !/^\[[^\]]+\]: /.test(line))

@@ -11,13 +11,8 @@ import { stepRequestFromEntry } from '../scenarios/capture.js'
 import { canHaveBody, wireMethod } from '../openapi/methods.js'
 import { methodBadgeClass, statusColorClass } from './method-colors.js'
 
-// Builds a row's collapse content, keyed by the row. Only `#applyFocus` needs
-// it — it opens a row itself, which is not a user `change` on the checkbox.
 const fillDetail = new WeakMap()
 
-// Request history (docs/architecture.md §5.6): filterable list (endpoint, env, status
-// code, free text), redaction of sensitive values on display
-// (enabled by default), replay as-is / reload in the try-it, clear.
 class RequestHistoryList extends HTMLElement {
   #history = null
   #envStore = null
@@ -27,10 +22,7 @@ class RequestHistoryList extends HTMLElement {
   #filters = { text: '', env: '', opId: '', status: '', scenarioId: '' }
   #redact = true
   onLoadEntry = null
-  // { list, add } provided by the shell: pin an entry into a scenario.
   capture = null
-  // (id) => name, provided by the shell: the entry only keeps the id of the
-  // scenario that produced it, and an id doesn't mean anything to anyone.
   scenarioName = null
   requestCredentials = 'same-origin'
 
@@ -41,8 +33,6 @@ class RequestHistoryList extends HTMLElement {
     })
   }
 
-  // Only used to color each entry's environment badge, by
-  // name: the popin never acts on environments.
   set envStore(store) {
     this.#envStore = store
     store.addEventListener('change', () => {
@@ -50,43 +40,23 @@ class RequestHistoryList extends HTMLElement {
     })
   }
 
-  // Only used to name each entry's group: the history, for its part,
-  // only stores the opId (the schema may have changed since the call).
   set model(model) {
     this.#opGroups = new Map(
       model.groups.flatMap((group) =>
         group.operationIds.map((id) => [id, group.summary ?? group.tag]),
       ),
     )
-    // Capturing a step needs the operation's path template to
-    // re-extract the path params from the stored URL.
     this.#opsById = new Map(model.operations.map((op) => [op.id, op]))
   }
 
   #opGroups = new Map()
   #opsById = new Map()
 
-  // The fallback group label is translated here, not when the
-  // map is built: the language can change without the model moving.
   #groupLabel(opId) {
     if (!this.#opGroups.has(opId)) return null
     return this.#opGroups.get(opId) ?? t('nav.otherGroup')
   }
 
-  // `opId`: opened from the try-it's run selector — the popin
-  // opens already filtered on the endpoint being looked at.
-  // `scenarioId`: opened from a step's report — the popin frames
-  // the WHOLE scenario, all runs combined: it's the timeline we came to
-  // read, not an isolated call.
-  // `stepId`: with either one, that step's entry is additionally
-  // expanded and brought into view.
-  //
-  // Filters start from scratch on every open. They used to survive
-  // closing: a targeted open (a run, a scenario step) left
-  // the popin filtered on that endpoint, and the next open from the
-  // header — with no argument, so nothing to clear it — only showed
-  // a fraction of the history. It read as "my calls weren't
-  // recorded" where they were simply hidden.
   open({ opId = '', stepId = null, scenarioId = '' } = {}) {
     this.#filters = { text: '', env: '', opId, status: '', scenarioId }
     this.#focusStepId = stepId
@@ -94,17 +64,11 @@ class RequestHistoryList extends HTMLElement {
     openModal(this.#dialog)
   }
 
-  // The entries of the last read, shared by the toolbar's selects, the list and
-  // `#matches`. `list()` walks the whole timestamp cursor and deserializes every
-  // record, bodies included — tens of milliseconds on a full store — while the
-  // filters only ever narrow the ROWS. So the store is read once per open and
-  // once per store change, never per keystroke.
   #entries = []
 
   async #refresh({ toolbar = false } = {}) {
     this.#entries = await this.#history.list()
-    // The toolbar is only rebuilt on open: rebuilding it on a store change
-    // (a replay, a capture) would steal focus from the search field.
+    // Not on a store change: rebuilding the toolbar would take the focus from the search field.
     if (toolbar) this.#renderToolbar()
     this.#renderList()
     await this.#renderRetention()
@@ -112,21 +76,15 @@ class RequestHistoryList extends HTMLElement {
 
   #focusStepId = null
 
-  // Only once per open: re-renders triggered by the store (a
-  // replay, for example) must not steal the user's scroll.
   #applyFocus(entries) {
     const stepId = this.#focusStepId
     this.#focusStepId = null
     if (!stepId) return
-    // Failing the step's entry (history purged, sent outside a run), the
-    // most recent one for the endpoint — the list is already filtered and reverse-chronological.
     const target = entries.find((entry) => entry.scenario?.stepId === stepId) ?? entries[0]
     const row =
       target && this.#listBox.querySelector(`[data-entry-id="${CSS.escape(String(target.id))}"]`)
     if (!row) return
     row.querySelector('input[type="checkbox"]').checked = true
-    // Checking the box from script fires no `change`: the detail this is about
-    // to show has to be built by hand.
     fillDetail.get(row)?.()
     row.scrollIntoView({ block: 'nearest' })
   }
@@ -154,8 +112,6 @@ class RequestHistoryList extends HTMLElement {
     this.#dialog = el(
       'dialog',
       'modal',
-      // Nearly full screen: the history is a debugging tool, we want to see
-      // URLs, headers and bodies without micro-scrolling inside a small box.
       el('div', 'modal-box w-[95vw] max-w-[100rem] h-[90vh] max-h-[90vh]', dismiss, this.#body),
       backdrop,
     )
@@ -180,8 +136,6 @@ class RequestHistoryList extends HTMLElement {
 
     const makeSelect = (allLabel, values, key) => {
       const select = el('select', 'select select-sm w-36')
-      // The "all X" option doubles as the field's name: the filter row has no
-      // visible labels, the selects are identified by their neutral value.
       select.setAttribute('aria-label', allLabel)
       const all = el('option', '', text(allLabel))
       all.value = ''
@@ -219,8 +173,6 @@ class RequestHistoryList extends HTMLElement {
       this.#renderList()
     })
 
-    // Stock size: `toggle-sm` paints 20 px tall, and the toolbar row packs it
-    // against the filters on either side (WCAG 2.5.8).
     const redactToggle = el('input', 'toggle')
     redactToggle.type = 'checkbox'
     redactToggle.checked = this.#redact
@@ -254,11 +206,8 @@ class RequestHistoryList extends HTMLElement {
     )
   }
 
-  // Retention is enforced silently on every write; saying so is what keeps "my
-  // old requests vanished" from reading as data loss. Reads the WHOLE store,
-  // not the list — neither the filters nor the multi-spec scoping of `list()`
-  // narrows the bound being described, and a count taken from the visible
-  // entries would disagree with the settings panel over the same dataset.
+  // Counts the whole store, not `#entries`: the retention limits ignore the spec `list()` is
+  // scoped to.
   async #renderRetention() {
     const { count, oldest } = await this.#history.stats()
     if (!count) {
@@ -278,10 +227,6 @@ class RequestHistoryList extends HTMLElement {
     )
   }
 
-  // The scenario filter only exists if the history carries at least one —
-  // on an installation that doesn't use them, it would be a selector with a
-  // single line. Visible and clearable: a targeted open from a report
-  // must read as a filter, not as a truncated history.
   #scenarioSelect(entries) {
     const ids = [...new Set(entries.map((entry) => entry.scenario?.id).filter(Boolean))]
     if (!ids.length) return null
@@ -354,8 +299,6 @@ class RequestHistoryList extends HTMLElement {
       'div',
       'collapse-title py-2 min-h-0 flex flex-wrap items-center gap-2 text-sm',
       el('span', 'text-xs text-subtle font-mono', text(new Date(entry.timestamp).toLocaleString())),
-      // Group between the date and the verb: we scan the list by endpoint
-      // family before reading the path.
       groupLabel
         ? el('span', 'text-xs font-semibold text-subtle truncate max-w-40', text(groupLabel))
         : null,
@@ -373,23 +316,14 @@ class RequestHistoryList extends HTMLElement {
       entry.truncatedRequest || entry.truncatedResponse
         ? el('span', 'badge badge-warning badge-outline badge-xs', text(t('history.truncated')))
         : null,
-      // Send coming from a scenario run, not a click in the try-it (§4).
       entry.scenario ? this.#scenarioBadge(entry.scenario) : null,
     )
 
     const detail = el('div', 'collapse-content flex flex-col gap-2 text-xs')
 
-    // daisyUI's collapse control is a bare checkbox: without a name it is
-    // announced as "checkbox, unchecked" on every row of the list.
     const toggle = el('input')
     toggle.type = 'checkbox'
     toggle.setAttribute('aria-label', t('history.toggleEntry'))
-    // A closed row costs its title line and nothing else. Its detail redacts
-    // the entry, builds an export bar and re-highlights the response body
-    // (hljs → DOMPurify → innerHTML, milliseconds each), and the whole list is
-    // rebuilt on every keystroke in the free-text filter — for content the
-    // browser never even lays out. Same lazy shape as audit-report's
-    // occurrence groups.
     const fill = () => {
       if (detail.childElementCount) return
       detail.append(...this.#entryDetail(entry, statusClass))
@@ -408,11 +342,8 @@ class RequestHistoryList extends HTMLElement {
     return row
   }
 
-  // Children of the collapse, built on first open.
   #entryDetail(entry, statusClass) {
     const shown = this.#redact ? redactEntry(entry) : entry
-    // el() filters out null children; native append() would turn them into
-    // "null", hence the explicit filter on the way out.
     return [
       el(
         'div',
@@ -436,10 +367,6 @@ class RequestHistoryList extends HTMLElement {
               `font-mono font-bold ${statusClass}`,
               text(`${entry.response.status} ${entry.response.statusText ?? ''}`),
             ),
-            // Same reading as the try-it panel's, on the page's own surface:
-            // an archive's deadlines render as the clock time they pointed at,
-            // and the two actions belong to the panel that can show their
-            // response (docs/network-insights.md §4.2/§4.3).
             insightStrip(shown, { surface: 'page' }),
             headersBlock(shown.response.headers),
             shown.response.body ? responseBody(shown.response.body) : null,
@@ -448,7 +375,6 @@ class RequestHistoryList extends HTMLElement {
             'p',
             'text-subtle',
             text(t('history.noResponse')),
-            // Historical entries from before the real message was stored ('network').
             entry.error && entry.error !== 'network'
               ? el('code', 'font-mono break-all block', text(entry.error))
               : null,
@@ -456,13 +382,6 @@ class RequestHistoryList extends HTMLElement {
     ].filter(Boolean)
   }
 
-  // "scenario" badge: marked so nothing confuses it with the
-  // "Add to a scenario" button on the same card. The name as a tooltip rather than
-  // spelled out — in an already-crowded row (date, group, verb, path,
-  // status, duration, env), it would dictate the width of the whole list for
-  // a piece of information only looked up entry by entry. Scenario deleted
-  // since, or unreadable base: the badge stays, silent, rather than displaying
-  // a uuid.
   #scenarioBadge(scenario) {
     const badge = el('span', 'badge badge-info badge-outline badge-xs', text(t('scenario.badge')))
     badge.dataset.scenarioBadge = ''
@@ -474,10 +393,8 @@ class RequestHistoryList extends HTMLElement {
   #replayBtn(entry) {
     const btn = el('button', 'btn btn-xs', text(t('history.replay')))
     btn.type = 'button'
-    // A body made of files can't be replayed: only their names were stored,
-    // and `request.body` holds a display line, not a payload. Replaying it
-    // would post that line as if it were the file. "Reload into the try-it"
-    // stays available — it's where the file gets picked again.
+    // Only file names are stored: `request.body` is then a display line, and a replay would send
+    // it as the payload.
     const carriesFile =
       !!entry.request?.bodyFile || (entry.request?.form ?? []).some((f) => f.fileName !== undefined)
     if (carriesFile) {
@@ -496,8 +413,6 @@ class RequestHistoryList extends HTMLElement {
     return btn
   }
 
-  // Replays the stored request as-is (resolved) and logs the result
-  // as a new entry.
   async #replay(entry) {
     const method = wireMethod(entry.method)
     const copy = {
@@ -517,9 +432,6 @@ class RequestHistoryList extends HTMLElement {
         body: canHaveBody(method) && entry.request.body != null ? entry.request.body : undefined,
         credentials: this.requestCredentials,
       })
-      // Like in the try-it: `durationMs` is the full round-trip, body read
-      // included — not just the time to headers, which `headersMs` keeps
-      // separately for the HAR export.
       copy.headersMs = Math.round(performance.now() - startedAt)
       const body = await response.text()
       copy.durationMs = Math.round(performance.now() - startedAt)
@@ -537,15 +449,9 @@ class RequestHistoryList extends HTMLElement {
     await this.#history.add(copy)
   }
 
-  // Pin into a scenario (§5.4): the stored request is resolved, it
-  // goes back to template form via the same path as "reload in the
-  // try-it". Without the operation (schema changed since), nothing to capture.
   #captureBtn(entry) {
     const op = this.#opsById.get(entry.opId)
     if (!this.capture || !op) return null
-    // In primary: it's the only action on the card that capitalizes on the call
-    // rather than replaying it one more time, and it used to get lost between two
-    // neutral buttons.
     return captureButton(
       this.capture,
       () => ({ opId: entry.opId, request: stepRequestFromEntry(entry, op) }),
@@ -595,13 +501,8 @@ function pre(content) {
   )
 }
 
-// Beyond that, the body starts collapsed: a response with several hundred lines
-// pushed the following entries off screen, in a popin whose whole
-// point is to scan through the history.
 const BODY_COLLAPSE_LINES = 14
 
-// Response body: re-indented and colorized when it's JSON (APIs
-// respond minified), collapsed to a few lines with a button to expand it.
 function responseBody(raw) {
   const pretty = prettyJson(raw)
   const source = pretty ?? String(raw)
@@ -620,8 +521,6 @@ function responseBody(raw) {
   toggle.dataset.bodyToggle = ''
   toggle.addEventListener('click', () => {
     const expanded = block.classList.contains('max-h-40')
-    // Expanded, the body stays bounded and scrollable: "show more" must not
-    // make the next entry's buttons unreachable.
     block.classList.replace(
       expanded ? 'max-h-40' : 'max-h-[60vh]',
       expanded ? 'max-h-[60vh]' : 'max-h-40',

@@ -1,7 +1,3 @@
-// Class selectors declared in src/styles/app.css that nothing applies.
-//
-// `hljs-*` is allowlisted: highlight.js emits those class names at runtime,
-// so they are unreferenced in our source by construction, not by accident.
 import { headline, read, section, walk } from './lib.mjs'
 
 const SHEET = 'src/styles/app.css'
@@ -9,9 +5,6 @@ const RUNTIME_EMITTED = /^hljs(-|$)/
 
 const css = read(SHEET)
 
-// Selectors are what sits between the end of one rule and the `{` of the
-// next; splitting on `{`/`}` is enough for a stylesheet with no nested
-// braces in values.
 const selectors = []
 for (const chunk of css.split('}')) {
   const head = chunk.slice(0, chunk.indexOf('{'))

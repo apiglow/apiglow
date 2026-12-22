@@ -12,25 +12,6 @@ import { envColorPicker } from './env-color-picker.js'
 import { envValueBox, removeRowButton } from './env-fields.js'
 import { setupLinkOutput } from './setup-link-output.js'
 
-// From-scratch setup-link builder (docs/env-setup-link.md §3.5). §3.4 shares an
-// environment the lead already owns; this produces the same link with no
-// environment ever existing on their machine — the answer to "to hand the team
-// a link I must first create it locally, with values I do not want to keep".
-//
-// A pure generator (decision 1): there is no write path in this file at all,
-// not even a non-silent one. A lead who also wants the environment locally
-// previews their own link and applies it, through the one write path the
-// feature has.
-//
-// The form feeds the core encoder (decision 2) — no second payload builder,
-// which is exactly the duplication this feature retires — and refuses to
-// produce a link the landing would refuse, using the landing's own decoder as
-// the last word rather than a re-reading of the caps. The shaping and the cap
-// check are the core's too (`setupFormPayload`, `setupFormIssues`): what is
-// left here is a form and the wording of a refusal.
-
-// The core names the bound; the component says it. Splitting it this way is
-// what keeps the messages from being a second, drifting statement of §3.3.
 const ISSUE_KEYS = {
   name: 'envSetup.builder.errName',
   nameChars: 'envSetup.builder.errNameLength',
@@ -50,19 +31,13 @@ class EnvSetupBuilder extends HTMLElement {
   #previewBtn = null
   #encoded = null
 
-  // `(encoded) => void`: the shell owns the URL (rule 10). A component does not
-  // navigate, and decision 5's preview is a navigation.
   onPreview = null
 
-  // Active spec id in multi-spec, null otherwise — it rides in the payload so a
-  // recipient reading another API is refused rather than configured sideways.
   set specId(id) {
     this.#specId = id || null
   }
 
   open() {
-    // A fresh form on every opening: the builder keeps nothing between
-    // gestures, because it keeps nothing at all.
     this.#state = { name: '', baseUrl: '', color: null, variables: [], headers: [] }
     this.#render()
     openModal(this.#dialog)
@@ -83,10 +58,6 @@ class EnvSetupBuilder extends HTMLElement {
     this.replaceChildren(this.#dialog)
   }
 
-  // Structural changes only (a row added or removed, the sensitive flag, the
-  // color): text fields commit on `input` and re-encode without re-rendering,
-  // because rebuilding the form under a keystroke destroys the field being
-  // typed into — the manager's own rule, for the same reason.
   #render() {
     const state = this.#state
     const title = el('h3', 'text-lg font-bold', text(t('envSetup.builder.title')))
@@ -113,8 +84,6 @@ class EnvSetupBuilder extends HTMLElement {
     this.#previewBtn.type = 'button'
     this.#previewBtn.dataset.setupPreview = ''
     this.#previewBtn.addEventListener('click', () => {
-      // Closed first: the landing dialog is the recipient's, and it opens on a
-      // page this one has no further business covering.
       this.#dialog.close()
       this.onPreview?.(this.#encoded)
     })
@@ -191,9 +160,6 @@ class EnvSetupBuilder extends HTMLElement {
 
     const sensitive = checkbox(row.sensitive, (on) => {
       row.sensitive = on
-      // Carrying follows the flag rather than the other way round: a row that
-      // becomes sensitive falls back to the skeleton (decision 4), and one that
-      // stops being sensitive has no reason to withhold its value.
       row.carry = !on
       this.#render()
     })
@@ -246,9 +212,6 @@ class EnvSetupBuilder extends HTMLElement {
     const { env, selection } = setupFormPayload(this.#state)
     const errors = setupFormIssues(env).map(({ code, ...params }) => t(ISSUE_KEYS[code], params))
     let encoded = errors.length ? null : encodeSetupLink(env, selection, { specId: this.#specId })
-    // The landing's own decoder has the last word: a payload it would refuse is
-    // not a link, whatever this field could display. It is also the only
-    // practical check of the byte cap, which no single form field carries.
     if (encoded && !decodeSetupLink(encoded)) {
       errors.push(t('envSetup.builder.errPayload'))
       encoded = null
@@ -260,8 +223,6 @@ class EnvSetupBuilder extends HTMLElement {
     this.#previewBtn.disabled = !encoded
   }
 
-  // Commits on `input`, not on `change`: the link is the thing being built, and
-  // it has to track the form as it is typed rather than on blur.
   #field(target, key, className) {
     return textInput(
       target[key],
@@ -275,11 +236,6 @@ class EnvSetupBuilder extends HTMLElement {
   }
 }
 
-// The overview's entry point (decision 3): the manager's own action sits behind
-// a modal a lead has no reason to open before they have an environment, and
-// this is the place they actually land. The `environmentsLocked` check belongs
-// to the CALLER — the manager is protected by not being instantiated at all,
-// and that construction covers nothing living out here.
 export function setupBuilderCard(onOpen) {
   const btn = el('button', 'btn btn-sm btn-primary btn-soft', text(t('envSetup.builder.action')))
   btn.type = 'button'

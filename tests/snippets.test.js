@@ -7,7 +7,6 @@ import {
   toRuby,
 } from '../src/export/snippets.js'
 
-// Same fixed entries as exports.test.js: deterministic snapshots.
 const getEntry = {
   timestamp: 1750000000000,
   envName: 'staging',
@@ -78,8 +77,6 @@ describe.each(Object.keys(SNIPPET_LANGUAGES))('snippet %s', (lang) => {
   })
 })
 
-// Driven off the registry like the binary block below: a language added there
-// gets its multipart snapshot, instead of quietly having none.
 describe('multipart body', () => {
   it.each(Object.keys(SNIPPET_LANGUAGES))('%s: file part and field part', (lang) => {
     expect(SNIPPET_LANGUAGES[lang].generate(formRequest)).toMatchSnapshot()
@@ -109,15 +106,12 @@ describe('binary body', () => {
         bodyFile: { name: 'cat.png', size: 2048, type: 'image/png' },
       },
     }
-    // The display line must never end up quoted as if it were the payload.
     expect(snippetFromEntry('python', entry)).toContain('data=open("cat.png", "rb")')
     expect(snippetFromEntry('python', entry)).not.toContain('2.0 kB')
   })
 })
 
 describe('csharp content headers', () => {
-  // HttpClient throws if Content-Type reaches request.Headers, so it has to
-  // land on the HttpContent instead.
   const req = {
     method: 'post',
     url: 'https://x.dev/pet',
@@ -159,7 +153,6 @@ describe('escaping', () => {
     })
     expect(snippet).toContain('\\#{name}')
     expect(snippet).toContain('\\#@ivar')
-    // A `#` that starts nothing stays readable.
     expect(toRuby({ method: 'get', url: 'https://x.dev/a#b', headers: {} })).toContain(
       'URI("https://x.dev/a#b")',
     )

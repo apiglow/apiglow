@@ -43,8 +43,8 @@ class SpecSwitcher extends HTMLElement {
 
     const dropdown = detailsDropdown('dropdown-start', summary, menu)
     this.#close = dropdown.close
-    // Above the env switcher (z-20), whose row this list covers when the header
-    // wraps; below the mobile overlay (z-30).
+    // Above the env switcher (z-20), which this list covers when the header wraps; under the
+    // mobile overlay (z-30).
     this.replaceChildren(el('div', 'relative z-25', dropdown.details))
   }
 

@@ -1,16 +1,7 @@
-// Same named ESM build as `src/openapi/overlay.js`, and for the same reason:
-// json-p3 ships no `exports` map, so a bare specifier resolves differently
-// under vite and under vitest.
+// json-p3 has no `exports` map: a bare specifier resolves to a different file under Vite and
+// Vitest.
 import { JSONPathEnvironment } from 'json-p3/dist/json-p3.esm.js'
 import { resolvePointer } from './pointer.js'
-
-// Verdict of a scenario step (docs/scenarios.md §2/§6): extraction of values
-// to chain, then success criteria. Pure, tested functions.
-//
-// None of these functions throw: the response comes from the network,
-// anything is possible there (empty body, HTML of an error page, a pointer
-// that leads nowhere). Every deviation becomes a `code` that the UI
-// translates.
 
 export const STATUS_CLASS_RE = /^([1-5])xx$/i
 
@@ -24,9 +15,6 @@ export function parseJsonBody(response) {
   }
 }
 
-// Lazy, memoized read of the body: both extraction and the verdict want it,
-// and a response body can weigh hundreds of KB — it must be parsed only
-// once per step, and only if someone asks for it.
 export function jsonBodyReader(response) {
   let parsed = null
   return () => (parsed ??= parseJsonBody(response))
@@ -43,10 +31,6 @@ export function headerValue(response, name) {
   return { found: false, value: undefined }
 }
 
-// Single semantics for the "expected status": exact code, `Nxx` class, or
-// the 2xx default. Both the run's verdict and the Arazzo export's
-// `successCriteria` read it here — otherwise a scenario could pass on our
-// side and say something else once exported.
 export function statusRange(expected) {
   if (expected === undefined || expected === null || expected === '') return { min: 200, max: 299 }
   const asClass = STATUS_CLASS_RE.exec(String(expected))
@@ -63,50 +47,24 @@ export function statusMatches(expected, status) {
   return status >= min && status <= max
 }
 
-// A criteria row with an empty pointer isn't one: the editor keeps it
-// visible while it's being filled in, the verdict and the export ignore
-// it. Without this filter it would designate the ROOT of the body —
-// "whole body = \"\"", which can only fail, on a row the user never filled in.
-// A `matches` row is half-filled in the same way, in the other field.
 export function activeAssertions(expect) {
   return (expect?.assertions ?? []).filter((assertion) => {
     if (assertion?.op === 'matches') return String(assertion?.query ?? '').trim() !== ''
     if (String(assertion?.pointer ?? '').trim() === '') return false
-    // The empty pattern is a valid RegExp matching everything, so a `regex`
-    // row still being filled in would make the step pass while checking
-    // nothing — the same failure this filter exists for, in its worst form:
-    // green. Not trimmed, unlike a pointer: " " is a pattern that means
-    // something.
+    // Not trimmed, unlike a pointer: a space is a valid pattern.
     return assertion?.op !== 'regex' || String(assertion?.value ?? '') !== ''
   })
 }
 
-// Arazzo 1.1's `jsonpath` criterion, verbatim: *"A condition passes (truthy)
-// when the JSONPath expression returns a non-empty nodelist"* and *"fails
-// (falsy) when [it] returns an empty nodelist"*. One node is therefore the
-// whole answer — the walk stops there, which is also why no result cap is
-// needed here where the overlay resolution needs one.
-//
-// The depth bound is this module's own on purpose: the overlay's caps a query
-// over a document we parsed and hold, this one caps a query over a response
-// body, and coupling them would make one guard move for the other's reasons.
 const MAX_QUERY_DEPTH = 500
 const JSONPATH = new JSONPathEnvironment({ maxRecursionDepth: MAX_QUERY_DEPTH })
 
-// Never throws, like everything else here: an expression that is not valid
-// RFC 9535 is a failed assertion carrying a code, not an exception escaping
-// into the runner.
 function queryMatches(root, expression) {
   const { found, code } = queryFirst(root, expression)
   if (code) return { ok: false, code }
   return { ok: found, code: null }
 }
 
-// The first node a query selects, and whether there was one. An extraction
-// produces a value where a criterion produces a verdict, so it has to answer
-// "which node" — first wins, the same rule the Overlay resolution applies when
-// it needs one node from a query. The walk stops there either way, which is
-// also why no result cap is needed on this side.
 function queryFirst(root, expression) {
   let query
   try {
@@ -119,24 +77,11 @@ function queryFirst(root, expression) {
       return { found: true, value: node.value, code: null }
     }
   } catch {
-    // The engine hitting its recursion limit on this particular body.
     return { found: false, value: undefined, code: 'query-failed' }
   }
   return { found: false, value: undefined, code: null }
 }
 
-// Arazzo's `regex` criterion: *"the condition passes (truthy) when the regex
-// pattern matches the `context` value"*. Unanchored — "matches" is a search,
-// not a full match, and a scenario wanting anchors writes `^…$`. No flags and
-// no `/…/` delimiters either: the spec says the condition IS the pattern, so a
-// condition written with delimiters is a pattern that will not match, which is
-// the document's error and reads as a plain failure.
-//
-// The bound is on the SUBJECT, not on the pattern. A pattern comes from an
-// imported document and native `RegExp` offers no step or time limit, so the
-// only lever against catastrophic backtracking is how much text it can
-// backtrack over. Refusing a pattern instead would mean deciding which regexes
-// are legitimate, which nothing here can do correctly.
 const MAX_REGEX_SUBJECT = 100_000
 
 function regexMatches(value, pattern) {
@@ -151,9 +96,6 @@ function regexMatches(value, pattern) {
   return { ok: expression.test(subject), code: null }
 }
 
-// The text a value is tested as — the same stringification `looseEquals` uses
-// on its actual side, so `regex` and `equals` never disagree about what the
-// value under the pointer *is*.
 function valueText(value) {
   if (value !== null && typeof value === 'object') {
     try {
@@ -165,9 +107,6 @@ function valueText(value) {
   return String(value)
 }
 
-// Deliberately loose comparison: the expected value is entered in a text
-// field, it's "7" where the JSON carries the number 7. Objects and arrays
-// are compared on their serialized form.
 function looseEquals(actual, expected) {
   if (actual !== null && typeof actual === 'object') {
     try {
@@ -180,8 +119,6 @@ function looseEquals(actual, expected) {
   return String(actual) === String(expected)
 }
 
-// `expect` absent = expected status 2xx, the SPEC's default. `readBody` is
-// injected by the runner to share parsing with extraction.
 export function evaluateExpect(expect, response, readBody = jsonBodyReader(response)) {
   const checks = [
     {
@@ -207,8 +144,6 @@ export function evaluateExpect(expect, response, readBody = jsonBodyReader(respo
         continue
       }
       if (assertion.op === 'matches') {
-        // No `actual`: a nodelist is not a value to show, and the query is
-        // already in the check.
         const { ok, code } = queryMatches(parsed.value, assertion.query)
         checks.push({ ...check, ok, actual: undefined, ...(code ? { code } : {}) })
         continue
@@ -230,9 +165,6 @@ export function evaluateExpect(expect, response, readBody = jsonBodyReader(respo
   return { ok: checks.every((c) => c.ok), checks }
 }
 
-// Value of a run scope variable: always a string (it's what interpolation
-// substitutes). An empty, null or absent value isn't one — sending "null"
-// in a URL would hide the broken link.
 function variableValue(raw) {
   if (raw === null || raw === undefined) return null
   if (typeof raw === 'object') {
@@ -251,9 +183,6 @@ export function applyExtracts(extracts, response, readBody = jsonBodyReader(resp
   const values = {}
   const parsed = (extracts ?? []).some((e) => e.source !== 'header') ? readBody() : { ok: false }
   for (const extract of extracts ?? []) {
-    // `sensitive` stays carried by the extraction: it's what hides the
-    // value in the report and makes it join the redacted values in the
-    // history.
     const base = {
       name: extract.name,
       source: extract.source,
@@ -270,8 +199,6 @@ export function applyExtracts(extracts, response, readBody = jsonBodyReader(resp
       entry = finish(base, undefined, 'body-not-json')
     } else if (extract.query) {
       const { found, value, code } = queryFirst(parsed.value, extract.query)
-      // An empty nodelist is the query's equivalent of a pointer leading
-      // nowhere: a failed extraction, and the variable stays missing.
       entry = finish(base, found ? value : undefined, code ?? (found ? null : 'query-no-match'))
     } else {
       const { found, value } = resolvePointer(parsed.value, extract.pointer)

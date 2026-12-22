@@ -1,30 +1,8 @@
 import { pointer } from '../pointer.js'
 import { compilePattern } from '../schema-keywords.js'
 
-// `required: ['petId']` with no `petId` declared: the field is required but
-// described nowhere, so the try-it form cannot even offer it.
-//
-// "Declared" reads the schema the way a validator applies it to one value:
-// the schema's own `properties`, those of its `allOf` members and of any
-// `oneOf` / `anyOf` branch or conditional (recursively), a `patternProperties`
-// pattern matching the name — and everything the schemas it is composed into
-// declare: a `oneOf` branch requiring what its parent lists, or an `allOf`
-// member requiring what a sibling defines, is the usual way to write a
-// variant. Above a `oneOf` / `anyOf` branch or a conditional, only what
-// surely applies with it counts — the parent's own declarations and its
-// `allOf` members — never a sibling branch, which applies instead of it. The
-// names `dependentRequired` lists are checked the same way.
-//
-// A `$ref` the loader left in place (`ref-resolves`' finding) may declare
-// anything: it matches every name.
-//
-// A schema whose whole family declares no property at all is a free-form
-// object, skipped — unless it says `additionalProperties: false`: then no
-// name is declarable, and every required one fails. One check per required
-// name otherwise.
 const SAME_VALUE = ['allOf', 'oneOf', 'anyOf']
 const CONDITIONAL = ['if', 'then', 'else']
-// The cap bounds a composition that refers to itself.
 const MAX_DEPTH = 16
 const ANY_NAME = { test: () => true }
 
@@ -73,8 +51,6 @@ function requiredNames(schema) {
   return names
 }
 
-// Child → the schemas that apply it to the same value as themselves, each
-// with whether the link is an alternative (`oneOf` / `anyOf`, a conditional).
 function composedInto(schemas) {
   const parents = new Map()
   const link = (child, parent, alternative) => {
@@ -96,8 +72,6 @@ function composedInto(schemas) {
   return parents
 }
 
-// → { parent, all }: `all` false once the climb has passed an alternative —
-// from there on, a parent's branches may be the schema's own siblings.
 function* ancestors(schema, parents) {
   const seen = new Set([schema])
   const queue = (parents.get(schema) ?? []).map(({ parent, alternative }) => ({
@@ -115,8 +89,6 @@ function* ancestors(schema, parents) {
   }
 }
 
-// What a schema and its members declare, into `family`: with `all`, its
-// alternatives' too; without, its `allOf` members' only.
 function collect(schema, family, seen, all, depth = 0) {
   if (!schema || typeof schema !== 'object' || seen.has(schema) || depth > MAX_DEPTH) return
   seen.add(schema)
@@ -129,8 +101,8 @@ function collect(schema, family, seen, all, depth = 0) {
   }
   if (schema.patternProperties && typeof schema.patternProperties === 'object') {
     for (const source of Object.keys(schema.patternProperties)) {
-      // An invalid one is `pattern-valid`'s; matching nothing here would invent
-      // a finding.
+      // An invalid pattern matches every name: `pattern-valid` reports it, and matching none
+      // would add a false finding.
       family.patterns.push(compilePattern(source) ?? ANY_NAME)
     }
   }

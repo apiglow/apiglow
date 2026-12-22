@@ -12,13 +12,8 @@ import { sequentialMedia } from '../src/audit/rules/sequential-media.js'
 import { loadInlineApiModel } from '../src/openapi/loader.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The structural rules of docs/audit.md §4.1 about references, runtime
-// expressions, media types, success responses, discriminators and scopes.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// Through the loader: what the reference rules read is what it makes of a
-// `$ref` — siblings laid over a copy of the target, a broken one left in place.
 const loaded = async (rule, document) =>
   runRule(rule, createAuditContext(await loadInlineApiModel(document)))
 
@@ -291,8 +286,6 @@ describe('runtime-expression-syntax', () => {
         requestBody: '{$method}{$request.header.}',
       }),
     )
-    // The operation's fields in the spec's order: responses (and their links)
-    // before callbacks.
     expect(result.findings.map((f) => `${f.params.expression}`)).toEqual([
       '$response.headers.Location',
       '$request.body#/a~2b',

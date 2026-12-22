@@ -5,32 +5,6 @@ import { el, icon, text } from './dom.js'
 import { downloadText } from './download.js'
 import { DOWNLOAD_SVG } from './icons.js'
 
-// The shell the take-away panels share (architecture.md §5.14): the MCP config
-// on the home page, "Automate this scenario" on a scenario page. Both hand over
-// a *file* — generated here, run on the reader's own machine — and both say the
-// same thing in the same order, which is the doctrine this module now holds in
-// one place instead of stating it twice in two file comments:
-//
-//   the file is shown, not just copied — it goes into someone's repository or
-//   their machine's config, and pasting an unread blob from a documentation
-//   site is exactly the habit not to encourage; what the reader's own tool
-//   would ignore, or would be missing, sits above it for the same reason; and
-//   the file carries names, never values (rule 12).
-//
-// Collapsed by default: each addresses the reader wiring a pipeline or an agent
-// up, not the one reading the page.
-//
-// What the shell does NOT own is any panel's own judgement — its generator, its
-// warning vocabulary, and its decision to render nothing at all rather than a
-// file that fails on its first run.
-//
-// `state` / `onState`: both host views re-render whole on writes that have
-// nothing to do with these panels — a run landing its results, a history read
-// or a purge — and rebuild the panel with them. What the reader chose here is
-// theirs and outlives that: the open state lives in the caller, and each panel
-// adds its own selections to the same patch. A panel that closed under the
-// reader's fingers, or snapped back to the first bridge mid-copy, is the bug
-// this exists to prevent.
 export function takeAwayPanel({ title, intro, state = {}, onState = () => {} }, ...body) {
   const panel = el(
     'details',
@@ -52,9 +26,6 @@ export function takeAwayPanel({ title, intro, state = {}, onState = () => {} }, 
   return panel
 }
 
-// → { node, code }: the caller fills `code` on every refresh, which is the one
-// thing the two panels do differently — a Text node for the YAML job, markup
-// from `highlightSource` for the JSON config.
 export function takeAwaySource(getText, label, codeClass) {
   const code = el('code', codeClass)
   const pre = scrollBlock(
@@ -64,9 +35,6 @@ export function takeAwaySource(getText, label, codeClass) {
   return { node: copyableBlock(pre, getText, label), code }
 }
 
-// Soft variant: taking the file away is an auxiliary action next to reading it,
-// and must not weigh more heavily to the eye than the block above it. The file
-// is read at click time — it tracks the selector the reader has since moved.
 export function takeAwayDownload(label, getFile) {
   const btn = el('button', 'btn btn-sm btn-primary btn-soft gap-1.5')
   btn.type = 'button'
@@ -78,17 +46,12 @@ export function takeAwayDownload(label, getFile) {
   return btn
 }
 
-// The warnings, above the block. The list is shared; the vocabulary is not —
-// each panel translates its own codes and hands over finished lines, because
-// the two generators do not agree on a warning's shape (one emits codes, the
-// other objects carrying interpolation params).
 export function warningList() {
   return el('ul', 'flex flex-col gap-1 text-xs text-subtle')
 }
 
 export function setWarnings(list, messages) {
-  // U+FE0E for the same reason as the external-docs arrow: bare, U+26A0 comes
-  // out of the colour-emoji font on Android — a full-size pictogram in a line
-  // of 12 px dimmed text, and one that ignores `text-subtle`.
+  // Invisible U+FE0E after the sign: without it Android draws a colour emoji that ignores
+  // `text-subtle`.
   list.replaceChildren(...messages.map((message) => el('li', '', text(`⚠︎ ${message}`))))
 }

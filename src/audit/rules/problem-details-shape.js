@@ -4,29 +4,6 @@ import { pointer } from '../pointer.js'
 import { internalTarget, nodeAt } from '../ref-pointer.js'
 import { isObject } from '../value-check.js'
 
-// An `application/problem+json` response whose schema contradicts RFC 9457.
-// "The canonical model for problem details is a JSON object" (§3), and its
-// standard members have fixed types: `type` and `instance` a string holding
-// a URI reference, `title` and `detail` strings, `status` a number (§3.1).
-// A member of the wrong type "MUST be ignored" by the client — a `status`
-// declared as the string "404" is dropped by every conforming reader, and a
-// generated client typed from the schema expects what no problem-aware
-// library hands over. A root that is no object (an array of errors, a
-// string) is not problem details at all, whatever the media type says.
-//
-// Read from the schema itself and its `allOf` members (bounded, each once):
-// a declared `type` without `object`, or `items`, at the root; a standard
-// member whose declared `type` lacks `string` (`type`, `title`, `detail`,
-// `instance`) or lacks both `number` and `integer` (`status`). An undeclared
-// type contradicts nothing. Extension members are the API's own.
-//
-// One check per problem+json media type of a response (every operation kind,
-// `components.responses` included) with a schema; a schema written once
-// under `components.schemas` is checked once, there. The finding names the
-// first offence as a JSON path — `$` for the root, `$.status` for a member.
-// Boundaries: the value of `status` against the response's code is
-// `problem-status-mismatch`'s; error responses that are prose only,
-// `error-machine-readable`'s.
 const PROBLEM = 'application/problem+json'
 const RESPONSE_MEDIA = /\/responses\/[^/]+\/content\/[^/]+$/
 const MEMBERS = [
@@ -63,7 +40,6 @@ export const problemDetailsShape = {
   },
 }
 
-// → '$' or '$.<member>' for the first contradiction, or null.
 function offence(root) {
   const layers = allOfLayers(root)
   for (const schema of layers) {
@@ -78,7 +54,6 @@ function offence(root) {
   return null
 }
 
-// The schema and its `allOf` members, recursively, each once.
 function allOfLayers(root) {
   const layers = []
   const visit = (schema, depth) => {
@@ -90,8 +65,6 @@ function allOfLayers(root) {
   return layers
 }
 
-// A declared type (string or list) naming none of the allowed ones. No
-// declared type, or one of another kind of value, excludes nothing here.
 function excludes(type, allowed) {
   const types = typeof type === 'string' ? [type] : Array.isArray(type) ? type : null
   if (!types?.length) return false

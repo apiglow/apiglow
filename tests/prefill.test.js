@@ -27,8 +27,6 @@ describe('paramPrefill precedence', () => {
     expect(paramPrefill(param())).toBeUndefined()
   })
 
-  // The enum's first value and the format samples belong to sample.js: they are
-  // invented, and an invented value sent to a real API answers 400.
   it('never invents a value from an enum or a format', () => {
     expect(paramPrefill(param({ schema: { type: 'string', enum: ['a', 'b'] } }))).toBeUndefined()
     expect(paramPrefill(param({ schema: { type: 'string', format: 'uuid' } }))).toBeUndefined()
@@ -41,7 +39,6 @@ describe('paramPrefill precedence', () => {
   it('stringifies through the declared type', () => {
     expect(paramPrefill(param({ examples: [{ value: 42 }] }))).toBe('42')
     expect(paramPrefill(param({ examples: [{ value: false }] }))).toBe('false')
-    // "20.51" on a numeric schema describes the number, not the string.
     expect(
       paramPrefill(param({ schema: { type: 'number' }, examples: [{ value: '20.51' }] })),
     ).toBe('20.51')
@@ -92,8 +89,6 @@ describe('pickFirstCallOperation', () => {
     expect(pickFirstCallOperation(model).id).toBe('listPets')
   })
 
-  // A required parameter the schema declares a value for costs no typing
-  // either — that is the whole point of the prefill.
   it('counts a prefilled parameter as free', () => {
     const model = {
       operations: [

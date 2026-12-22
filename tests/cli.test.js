@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { run } from '../scripts/cli.mjs'
 
-// The `apiglow` entry itself: routing to a command, and the exit status a CI
-// job reads — the commands are tested on their own.
 describe('apiglow', () => {
   it('lists its commands', async () => {
     const { stdout, code } = await run(['--help'])

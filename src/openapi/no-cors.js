@@ -1,16 +1,4 @@
-// `mode: 'no-cors'` is the only way a browser can deliver to a receiver that
-// sends no `Access-Control-Allow-Origin` at all (webhook.site, a bare ngrok
-// tunnel, a handler written for server-to-server traffic): the request leaves
-// without a preflight. The price is paid on the request headers — the fetch
-// spec makes the `Headers` guard drop everything that isn't CORS-safelisted,
-// and it drops it *silently*. We partition beforehand so the simulator can
-// name what will not reach the receiver instead of letting it vanish.
-
 const SAFELISTED_NAMES = ['accept', 'accept-language', 'content-language', 'content-type']
-
-// `Range` is safelisted too, but only in its simple byte-range form. A webhook
-// delivery never carries one, so it is deliberately reported as dropped rather
-// than growing a parser for it.
 
 const SAFE_CONTENT_TYPE_ESSENCES = [
   'application/x-www-form-urlencoded',
@@ -18,13 +6,10 @@ const SAFE_CONTENT_TYPE_ESSENCES = [
   'text/plain',
 ]
 
-// Stricter charset the spec reserves for the two language headers.
 const LANGUAGE_VALUE = /^[0-9A-Za-z *,\-.;=]*$/
 
 const UNSAFE_PUNCTUATION = '"():<>?@[\\]{}'
 
-// `fetch` throws outright in no-cors mode on any other method, so the mode
-// isn't offered at all for a webhook declared with PUT, PATCH or DELETE.
 const NO_CORS_METHODS = ['GET', 'HEAD', 'POST']
 
 export function isNoCorsMethod(method) {
@@ -45,7 +30,7 @@ export function partitionNoCorsHeaders(headers) {
 export function isNoCorsSafelisted(name, value) {
   const lower = name.trim().toLowerCase()
   if (!SAFELISTED_NAMES.includes(lower)) return false
-  // The 128 cap is on bytes, not code points.
+  // The Fetch standard caps the value at 128 bytes, not characters.
   if (new TextEncoder().encode(value).length > 128) return false
   if (lower === 'accept-language' || lower === 'content-language') return LANGUAGE_VALUE.test(value)
   if (hasCorsUnsafeByte(value)) return false
@@ -53,9 +38,7 @@ export function isNoCorsSafelisted(name, value) {
   return SAFE_CONTENT_TYPE_ESSENCES.includes(mimeEssence(value))
 }
 
-// "CORS-unsafe request-header byte": anything below 0x20 except tab, DEL, and
-// the punctuation above. Note what is *absent* — `/`, `;`, `=` and `,` are
-// safe, which is what lets `text/plain;charset=utf-8` through.
+// The Fetch standard's "CORS-unsafe request-header byte": `/`, `;`, `=` and `,` are safe.
 function hasCorsUnsafeByte(value) {
   for (const char of value) {
     const code = char.codePointAt(0)
@@ -66,8 +49,6 @@ function hasCorsUnsafeByte(value) {
   return false
 }
 
-// Essence = `type/subtype`, lowercased, parameters stripped. Anything that
-// isn't a parsable mime type is not safelisted.
 function mimeEssence(value) {
   const essence = value.split(';')[0].trim().toLowerCase()
   return /^[!#$%&'*+\-.^_`|~\w]+\/[!#$%&'*+\-.^_`|~\w]+$/.test(essence) ? essence : null

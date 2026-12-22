@@ -1,10 +1,6 @@
 import { wireMethod } from '../openapi/methods.js'
 import { redactEntry } from './redact.js'
 
-// Postman Collection v2.1 export (docs/architecture.md §5.7) — pure function, tested by
-// snapshot. Insomnia natively imports this format (noted in the README).
-// Deterministic: no generated id/date, everything is derived from the entry.
-
 const SCHEMA_URL = 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'
 
 function parseUrlParts(rawUrl) {
@@ -12,7 +8,6 @@ function parseUrlParts(rawUrl) {
   try {
     url = new URL(rawUrl)
   } catch {
-    // Relative or template URL: minimal decomposition, `raw` stays usable.
     return { raw: rawUrl, path: rawUrl.split('?')[0].split('/').filter(Boolean), query: [] }
   }
   return {
@@ -25,9 +20,6 @@ function parseUrlParts(rawUrl) {
   }
 }
 
-// Postman's three body modes, picked from the structured shape the entry
-// carries rather than from its display string. `file.src` is a local path
-// Postman resolves at send time — we only ever knew the file's name anyway.
 function postmanBody(request, isJson) {
   if (request.form) {
     return {

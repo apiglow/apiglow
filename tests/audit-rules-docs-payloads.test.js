@@ -11,13 +11,8 @@ import { typeMissing } from '../src/audit/rules/type-missing.js'
 import { dereferenceInternal } from '../src/openapi/deref.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The payload, example and server rules of docs/audit.md §4.2 and §4.5: what
-// the reader of the reference sees of a response, an example, a server.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// Fixtures with `$ref`s: the rule sees the source as written and its
-// dereferenced twin, as the loader hands them over.
 const runRefs = (rule, source) =>
   run(rule, dereferenceInternal(structuredClone(source)), { source })
 
@@ -525,7 +520,6 @@ describe('forbidden-in-browser', () => {
         },
       }),
     )
-    // Two header parameters, one paths operation; the cookie and the webhook are not checked.
     expect(result).toMatchObject({ checks: 3, findings: [] })
   })
 

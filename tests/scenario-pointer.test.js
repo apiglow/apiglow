@@ -49,7 +49,6 @@ describe('resolvePointer', () => {
     expect(resolvePointer(doc, '/id/trop/loin').found).toBe(false)
     expect(resolvePointer(null, '/id').found).toBe(false)
     expect(resolvePointer('text', '/id').found).toBe(false)
-    // Prototype trap: `constructor` is not an own key.
     expect(resolvePointer(doc, '/constructor').found).toBe(false)
   })
 })
@@ -86,10 +85,8 @@ describe('dotted notation', () => {
   })
 
   it('leaves the raw pointer when dotted notation would be ambiguous', () => {
-    // `{"a.b": 1}` and `{"a": {"b": 1}}` would both be written as "a.b".
     expect(pointerToPath('/a.b')).toBe('/a.b')
     expect(pointerToPath('/')).toBe('/')
-    // Input in progress, not yet a pointer: rendered as-is.
     expect(pointerToPath('id')).toBe('id')
   })
 

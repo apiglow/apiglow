@@ -7,8 +7,6 @@ import {
 } from '../src/docs/operations.js'
 import { setRouteSpecId } from '../src/router.js'
 
-// docs/docs-pages.md §4.4 — addressing an operation from prose.
-
 const MODEL = {
   operations: [
     { id: 'listPets', operationId: 'listPets', method: 'get', path: '/pets', summary: 'List pets' },
@@ -19,8 +17,6 @@ const MODEL = {
       path: '/pets',
       summary: 'Add one',
     },
-    // No operationId: the model's positional fallback id, reachable by
-    // METHOD /path alone — which is the whole reason that form exists.
     { id: 'get-pets-petId', method: 'get', path: '/pets/{petId}', summary: 'One pet' },
     { id: 'oldPet', operationId: 'oldPet', method: 'delete', path: '/old', deprecated: true },
   ],
@@ -127,7 +123,6 @@ describe('operation cards', () => {
     const html = docsMarkdownToHtml(block('GET /pets\nGET /ghost'))
     expect(html).toContain('apidoc-op-card-broken')
     expect(html).toContain('No operation matches')
-    // The good line still renders.
     expect(html).toContain('href="#/op/listPets"')
   })
 
@@ -139,8 +134,6 @@ describe('operation cards', () => {
   })
 
   it('degrades to a plain code fence when nothing resolves the references', () => {
-    // No index set: the app hasn't booted a model, which is also what any
-    // other markdown renderer sees.
     const html = docsMarkdownToHtml(block('GET /pets'))
     expect(html).toContain('apidoc-op-card-broken')
   })

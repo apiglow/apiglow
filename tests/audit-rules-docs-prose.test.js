@@ -13,8 +13,6 @@ import { tagDescribed } from '../src/audit/rules/tag-described.js'
 import { tagUnused } from '../src/audit/rules/tag-unused.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// Prose, Markdown and navigation rules (docs/audit.md §4.2 and §4.5).
-
 const run = (rule, document) => runRule(rule, auditContext(document))
 const op = (extra = {}) => ({ responses: okResponse, ...extra })
 const described = (description) => doc({ paths: { '/a': { get: op({ description }) } } })
@@ -138,7 +136,6 @@ describe('operation-summary-style', () => {
     })
     const result = run(operationSummaryStyle, doc({ paths: { '/a': pathItem } }))
     expect(result.checks).toBe(7)
-    // In path-item order: get, put, post, delete, options (its callback), head, patch.
     expect(result.findings.map((f) => f.params.markup)).toEqual([
       '`',
       '↵',
@@ -288,7 +285,6 @@ describe('markdown text', () => {
     expect(blanked('Title\n---\n    <iframe>')).toBe(true)
     expect(blanked('Text\n    <iframe>')).toBe(false)
     expect(blanked('Intro.\n\n    <iframe>', true)).toBe(false)
-    // Inline, a fence is a code span, and a code span crosses a blank line.
     expect(blanked('```\n<iframe>\n```', true)).toBe(true)
     expect(blanked('a `x\n\n<b>` c', true)).toBe(true)
     expect(blanked('a `x\n\n<b>` c')).toBe(false)
@@ -303,9 +299,8 @@ describe('markdown text', () => {
     expect(linksOf('<javascript:alert(1)> <b>')).toEqual([
       { target: 'javascript:alert(1)', index: 0, image: false },
     ])
-    // A quadratic scan of these inputs takes seconds; a linear one ~15 ms here
-    // and past 100 ms on a cold CI worker. The bound tells the two apart, not
-    // this machine from that one.
+    // A quadratic scan takes seconds, a linear one 15 to 100 ms: the bound must stay between the
+    // two.
     const line = 'a](x)'.repeat(40000)
     const started = performance.now()
     expect(linksOf(line)).toEqual([])
@@ -393,7 +388,6 @@ describe('markdown-unsafe', () => {
       markdownUnsafe,
       doc({
         info: { title: 'A', version: '1', description: '<script>x</script>' },
-        // Shown as plain text: a tooltip, a label, a line of text.
         servers: [{ url: 'https://a.example', description: '<embed src="x"> [x](./rel)' }],
         tags: [{ name: 't', description: 'Returns List<Pet>' }],
         externalDocs: { url: 'https://a.example', description: '<object data="x">' },
@@ -439,7 +433,6 @@ describe('markdown-unsafe', () => {
         },
       }),
     )
-    // The operation's description is a block, where the line is code.
     expect(result.findings.map((f) => f.dataPath)).toEqual([
       '/paths/~1a/post/parameters/0/description',
       '/paths/~1a/post/callbacks/done/{$request.body#~1url}/post/description',
@@ -476,8 +469,8 @@ describe('markdown-unsafe', () => {
 
   it('mirrors the DOMPurify version package.json pins', () => {
     const pinned = JSON.parse(readFileSync('package.json', 'utf8')).dependencies.dompurify
-    // A bump fails here: compare the lists in markdown-unsafe.js with the new
-    // purify.es.mjs, then move DOMPURIFY_VERSION.
+    // On a bump, compare the lists in markdown-unsafe.js with the new purify.es.mjs before moving
+    // DOMPURIFY_VERSION.
     expect(pinned).toBe(DOMPURIFY_VERSION)
   })
 })

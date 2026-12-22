@@ -1,9 +1,3 @@
-// Exports nobody imports, split by who does consume them.
-//
-// Classification is deliberately conservative — a bare `\bNAME\b` match in
-// another file counts as a reference, so a same-named local elsewhere hides
-// a dead export rather than inventing one. False negatives are cheap here;
-// false positives would make the reading untrustworthy.
 import { headline, read, section, walk } from './lib.mjs'
 
 const DECL = /^export\s+(?:async\s+)?(?:function\*?|class|const|let)\s+([A-Za-z_$][\w$]*)/gm
@@ -12,10 +6,6 @@ const srcFiles = walk('src')
 const testFiles = [...walk('tests')]
 
 const sources = new Map(srcFiles.map((f) => [f, read(f)]))
-// `scripts/` consumes `src/` without exporting anything the app imports back:
-// the bake CLI pulls in generators the app never loads. It counts as a reader
-// and not as a scanned module — blind to it, this check calls those generators
-// dead, which is the one reading it must never produce.
 const consumers = new Map(walk('scripts', '.mjs').map((f) => [f, read(f)]))
 const tests = new Map(testFiles.map((f) => [f, read(f)]))
 
@@ -34,7 +24,6 @@ const modulePrivate = []
 const testOnly = []
 
 for (const e of exports) {
-  // The declaration itself is one occurrence in its own file.
   const own = countIn(sources.get(e.file), e.name) - 1
   let otherSrc = 0
   for (const [file, text] of sources) {

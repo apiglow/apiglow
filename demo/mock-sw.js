@@ -1,21 +1,5 @@
-// In-browser mock of the demo petstore API. The demo pages declare a
-// same-origin server (/demo-api/v3) and this worker answers it from memory:
-// no backend to host, no CORS, no proxy — which is what the try-it panel
-// then honestly reports.
-//
-// Deliberately NOT used by the e2e suite: those tests validate the app, not
-// the demo, and keep intercepting at the Playwright level.
-//
-// State lives in the worker's memory only. The browser terminates an idle
-// service worker whenever it likes and the next request reseeds from
-// scratch — this is a playground, not a database, and a pet created ten
-// minutes ago may be gone. Persisting it would mean a second storage layer
-// to explain in a file whose whole point is to need no explanation.
-
 const API_PREFIX = '/demo-api/v3'
 const OAUTH_PREFIX = '/demo-api/oauth'
-// Enough round-trip for the send meter to have something to show; small
-// enough that the shipped three-step scenario still finishes instantly.
 const LATENCY_MS = 120
 
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))
@@ -23,8 +7,6 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  // Everything else — the app bundle, app.css, i18n/*.json, the schemas —
-  // must reach the network untouched.
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith(`${OAUTH_PREFIX}/`)) {
     event.respondWith(handleOauth(event.request, url))
@@ -33,14 +15,6 @@ self.addEventListener('fetch', (event) => {
   if (!url.pathname.startsWith(`${API_PREFIX}/`)) return
   event.respondWith(handle(event.request, url))
 })
-
-// --- OAuth authorization server ---------------------------------------------
-//
-// The four flows the demo schema declares run against these same-origin
-// endpoints, all served from this worker — a hosted demo needs no
-// authorization server anywhere. The consent step is a top-level navigation,
-// which a service worker intercepts like any other in-scope request, so even
-// that page comes from here. Any client is accepted, every token is fanciful.
 
 async function handleOauth(request, url) {
   const path = url.pathname.slice(OAUTH_PREFIX.length)
@@ -61,9 +35,6 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
-// Consent page: "Authorize" sends the browser back to redirect_uri with a
-// code (authorization code flow) or a token fragment (implicit) — plus the
-// caller's `state`, echoed verbatim, since the app verifies it.
 function oauthAuthorize(url) {
   const query = url.searchParams
   const redirect = query.get('redirect_uri')
@@ -123,8 +94,6 @@ async function oauthToken(request) {
   })
 }
 
-// Device flow: the "user" is deemed to approve instantly — the point is that
-// the endpoints answer, not that someone types a code on a second screen.
 function oauthDevice(url) {
   const origin = url.origin
   const userCode = crypto.randomUUID().slice(0, 8).toUpperCase()
@@ -138,7 +107,6 @@ function oauthDevice(url) {
   })
 }
 
-// RFC 8414 metadata, since the schema declares `oauth2MetadataUrl` (3.2).
 function oauthMetadata(url) {
   const base = `${url.origin}${OAUTH_PREFIX}`
   return json({
@@ -151,8 +119,6 @@ function oauthMetadata(url) {
     code_challenge_methods_supported: ['S256'],
   })
 }
-
-// --- store ------------------------------------------------------------------
 
 const state = {}
 seed()
@@ -222,15 +188,12 @@ function user(id, username, firstName, lastName, email) {
   }
 }
 
-// --- routing ----------------------------------------------------------------
-
 const ROUTES = [
   ['POST', '/pet', addPet],
   ['PUT', '/pet', updatePet],
   ['GET', '/pet/findByStatus', findPetsByStatus],
   ['GET', '/pet/findByTags', findPetsByTags],
   ['GET', '/pet/search', filterPets],
-  // OpenAPI 3.2 `query` method: a read that carries a body.
   ['QUERY', '/pet/search', searchPets],
   ['GET', '/pet/{petId}', getPetById],
   ['POST', '/pet/{petId}', updatePetWithForm],
@@ -274,9 +237,7 @@ async function handle(request, url) {
   }
 }
 
-// Returns { handler, params }, the string 'method' when only the method is
-// wrong, or null. Literal routes are declared before their parameterized
-// siblings, so /pet/findByStatus never lands on /pet/{petId}.
+// First match wins: literal routes must precede their parameterized siblings in ROUTES.
 function match(method, path) {
   const segments = path.split('/').filter(Boolean)
   let pathMatched = false
@@ -297,28 +258,17 @@ function match(method, path) {
   return pathMatched ? 'method' : null
 }
 
-// --- responses --------------------------------------------------------------
-
 function json(body, { status = 200, headers = {} } = {}) {
   return new Response(JSON.stringify(body, null, 2), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
-      // Same-origin, so the panel can read it without any CORS opt-in: the
-      // "server time" line of the send meter has something real to show.
       'server-timing': `mock;dur=${LATENCY_MS}`,
       ...insightHeaders(),
       ...headers,
     },
   })
 }
-
-// --- showcase headers -------------------------------------------------------
-//
-// The insight strip (docs/network-insights.md §4) reads well-known response
-// headers. A real API sends them; this mock sends them too, so the feature is
-// visible in the demo instead of only in the tests. Nothing else depends on
-// them — remove them and the demo still works, minus the chips.
 
 const RATE_LIMIT = 100
 const RATE_WINDOW_MS = 60_000
@@ -332,13 +282,10 @@ function insightHeaders() {
     'ratelimit-limit': String(RATE_LIMIT),
     'ratelimit-remaining': String(quota.remaining),
     'ratelimit-reset': String(Math.ceil((quota.resetAt - now) / 1000)),
-    // What a user pastes into a support ticket.
     'x-request-id': crypto.randomUUID(),
   }
 }
 
-// Weak validator over the JSON the handler is about to send: it changes when
-// the resource changes, which is all `If-None-Match` needs.
 function etagOf(value) {
   const text = JSON.stringify(value)
   let hash = 0
@@ -346,8 +293,6 @@ function etagOf(value) {
   return `W/"${(hash >>> 0).toString(36)}"`
 }
 
-// 304 carries no body, and repeats the validator so a second replay still
-// matches.
 function notModified(etag) {
   return new Response(null, {
     status: 304,
@@ -355,7 +300,6 @@ function notModified(etag) {
   })
 }
 
-// The 200s that declare no content in the schema (deletions, logout, updateUser).
 function noBody(status = 200) {
   return new Response(null, { status, headers: { 'server-timing': `mock;dur=${LATENCY_MS}` } })
 }
@@ -366,10 +310,6 @@ function problem(status, message) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// The demo schema declares JSON, XML and urlencoded variants of the same
-// bodies. The mock accepts every variant the app can actually send — reading
-// only JSON meant the urlencoded one, which the try-it offers on six
-// operations, blew up on `JSON.parse`.
 async function readBody(request) {
   const type = mediaEssence(request)
   if (type === 'application/x-www-form-urlencoded')
@@ -381,10 +321,7 @@ async function readBody(request) {
   return JSON.parse(text)
 }
 
-// The XML variant, now that the try-it pre-fills a real XML body instead of an
-// empty textarea. Deliberately a toy parser — no attributes, no namespaces, no
-// entities beyond the three the app's own sampler escapes: the demo's bodies
-// are the petstore's, and a service worker has no DOMParser to do better.
+// Hand-rolled because service workers have no DOMParser.
 const XML_TAG_RE = /<([\w.-]+)>([\s\S]*?)<\/\1>/g
 
 function fromXml(text) {
@@ -402,19 +339,14 @@ function xmlValue(inner) {
     const value = /<[\w.-]+>/.test(content)
       ? xmlValue(content)
       : coerceFormValue(tag, unescapeXml(content))
-    // A repeated tag is a list — that is how the sampler writes an unwrapped
-    // array, and how `photoUrls`/`tags` arrive.
     if (tag in out) out[tag] = [].concat(out[tag], value)
     else out[tag] = value
   }
   if (!matched) return unescapeXml(inner)
-  // A wrapper element holding a single repeated child (`<tags><tag/>…`) IS the
-  // array the JSON body would have had.
   const keys = Object.keys(out)
   return keys.length === 1 && FORM_ARRAY_KEYS_PARENT[keys[0]] ? [].concat(out[keys[0]]) : out
 }
 
-// Item tag → the wrapper that means "this is an array" in the demo schema.
 const FORM_ARRAY_KEYS_PARENT = { photoUrl: true, tag: true }
 
 function unescapeXml(value) {
@@ -430,17 +362,11 @@ function mediaEssence(request) {
   return (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
 }
 
-// Keys the demo schema types as arrays. A form body is flat, so their value
-// arrives either as repeated keys or as the single comma-separated string the
-// try-it's field editor produces — both come back as the array the rest of
-// the mock expects. Splitting is limited to those keys on purpose: a caption
-// with a comma in it is a caption, not a list.
 const FORM_ARRAY_KEYS = new Set(['photoUrls', 'tags'])
 
 function fromParams(params) {
   const out = {}
   for (const [key, raw] of params.entries()) {
-    // A File part: kept as-is, there is nothing to coerce.
     const value = typeof raw === 'string' ? coerceFormValue(key, raw) : raw
     if (key in out) out[key] = [].concat(out[key], value)
     else out[key] = value
@@ -452,8 +378,6 @@ function coerceFormValue(key, raw) {
   if (FORM_ARRAY_KEYS.has(key)) return raw.split(',').map((v) => v.trim())
   return /^-?\d+$/.test(raw) ? Number(raw) : raw
 }
-
-// --- pet --------------------------------------------------------------------
 
 async function addPet({ request }) {
   const body = await readBody(request)
@@ -474,11 +398,6 @@ async function updatePet({ request }) {
 
 const PET_STATUSES = ['available', 'pending', 'sold']
 
-// Paginated so the strip has `Link` rels to offer — the follow button sends
-// the URL the server built, literally. The schema declares `page` too, so the
-// docs' pagination guide and the rendered parameters say the same thing. One
-// pet per page because the playground holds four of them in total — any
-// larger and the demo would have a single page, which demonstrates nothing.
 const PAGE_SIZE = 1
 
 function findPetsByStatus({ url }) {
@@ -502,12 +421,9 @@ function pageUrl(url, page) {
   return next.href
 }
 
-// Deprecated in the schema too — the point of the header is that the *server*
-// says so, live, and names the date it goes away (RFC 9745 + RFC 8594).
 const SUNSET_AT = Date.UTC(2027, 0, 1) / 1000
 
 function findPetsByTags({ url }) {
-  // `explode: true`, so repeated pairs rather than one comma-joined value.
   const wanted = url.searchParams.getAll('tags').flatMap((v) => v.split(','))
   if (!wanted.length) return problem(400, 'Invalid tag value')
   return json(
@@ -521,19 +437,14 @@ function findPetsByTags({ url }) {
   )
 }
 
-// `in: querystring` parameter: the raw query string is an RSQL expression, so
-// it is read as-is instead of as name/value pairs. Supported subset:
-// `field==value`, `field!=value`, `field=in=(a,b)`, joined by `;`.
 function filterPets({ url }) {
   const raw = url.search.replace(/^\?/, '')
   if (!raw) return json([...state.pets.values()])
-  // A hand-written filter is not necessarily percent-encoded, and an
-  // isolated `%` makes decodeURIComponent throw.
   let expression = raw
   try {
     expression = decodeURIComponent(raw)
   } catch {
-    // Read verbatim.
+    // A lone `%` makes decodeURIComponent throw: keep the raw string.
   }
   const constraints = []
   for (const clause of expression.split(';')) {
@@ -576,8 +487,6 @@ function findPet(params) {
   return state.pets.get(Number(params.petId))
 }
 
-// The stable resource of the demo: it carries a validator, and honours the
-// conditional replay the strip offers.
 function getPetById({ params, request }) {
   const found = findPet(params)
   if (!found) return problem(404, 'Pet not found')
@@ -604,11 +513,6 @@ function deletePet({ params }) {
   return noBody()
 }
 
-// The only endpoint of the demo whose body is a file, and it declares both
-// spellings: raw bytes (`application/octet-stream`) or a multipart form
-// carrying the same file plus a caption. The response names what actually
-// arrived — that's how the demo shows the upload really happened rather than
-// just returning 200 to anything.
 async function uploadFile({ params, url, request }) {
   const found = findPet(params)
   if (!found) return problem(404, 'Pet not found')
@@ -619,8 +523,6 @@ async function uploadFile({ params, url, request }) {
   if (type === 'multipart/form-data') {
     const form = await request.formData()
     const file = form.get('file')
-    // A missing part reads back as null, a text part as a string: neither is
-    // the file the schema marks required.
     if (!file || typeof file === 'string') return problem(400, 'No file uploaded')
     bytes = file.size
     if (file.name) fileName = file.name
@@ -648,9 +550,6 @@ async function subscribeToPet({ params, request }) {
   if (!found) return problem(404, 'Pet not found')
   const body = await readBody(request)
   if (!body?.callbackUrl) return problem(400, '`callbackUrl` is required')
-  // Registered and echoed back, never called: a service worker delivering
-  // webhooks to a third-party URL would be a surprising thing for a demo to
-  // do. The webhook simulator is how deliveries are exercised.
   const subscription = {
     id: crypto.randomUUID(),
     petId: found.id,
@@ -662,9 +561,6 @@ async function subscribeToPet({ params, request }) {
   return json(subscription, { status: 201 })
 }
 
-// Sequential media type (3.2 `itemSchema`): a finite SSE stream, so the
-// try-it's streaming reader shows a body growing and then a completed
-// request — an endless one would leave the panel spinning forever.
 function streamPetEvents({ params }) {
   const found = findPet(params)
   if (!found) return problem(404, 'Pet not found')
@@ -696,14 +592,6 @@ function streamPetEvents({ params }) {
   })
 }
 
-// --- failure showcase -------------------------------------------------------
-//
-// The `errors` tag exists to demonstrate how the app renders failure, so each
-// handler here really produces what the schema declares — a 500 is a 500, not
-// a 200 wearing a costume. The literal demo token below is the value the demo
-// pages prefill as `auth.bearerAuth`: the first place those environment
-// variables visibly matter.
-
 const DEMO_BEARER = 'demo-bearer-token'
 
 function bearerOf(request) {
@@ -726,9 +614,6 @@ function failUnavailable() {
   )
 }
 
-// Unlike the global counter (which clamps at 0 and keeps answering), this
-// endpoint's quota is permanently spent: the rejection branch of rate
-// limiting, actually taken.
 function failRateLimit() {
   const now = Date.now()
   if (now >= quota.resetAt) quota = { remaining: RATE_LIMIT, resetAt: now + RATE_WINDOW_MS }
@@ -750,7 +635,6 @@ function failProtected({ request }) {
   return json({ message: 'Authenticated as the demo token.' })
 }
 
-// Authentication is not authorization: the valid token still gets a 403.
 function failForbidden({ request }) {
   if (bearerOf(request) !== DEMO_BEARER) {
     return json(
@@ -766,7 +650,7 @@ async function failValidation({ request }) {
   try {
     body = await readBody(request)
   } catch {
-    // Unreadable body: reported below as field errors, not as a parse crash.
+    // Unreadable body: reported below as field errors.
   }
   const errors = []
   const email = body?.email
@@ -788,14 +672,11 @@ async function failValidation({ request }) {
   return json({ status: 'valid' })
 }
 
-// ~4 s total: long enough for the send meter to be legible, short enough that
-// nobody gives up. The base latency was already paid in handle().
 async function failSlow() {
   await sleep(3900)
   return json({ message: 'Worth the wait.' })
 }
 
-// Declares JSON, ships truncated bytes: the response view's raw-body fallback.
 function failMalformed() {
   return new Response('{"pets": [{"id": 10, "name": "dog', {
     status: 200,
@@ -806,14 +687,9 @@ function failMalformed() {
   })
 }
 
-// Accepted, never answered: the cancel control's demo. (/failures/unreachable
-// and /failures/cors never reach this worker — they pin operation-level
-// servers on other origins, which is their whole point.)
 function failHang() {
   return new Promise(() => {})
 }
-
-// --- store ------------------------------------------------------------------
 
 function getInventory() {
   const counts = {}
@@ -852,8 +728,6 @@ function deleteOrder({ params }) {
   state.orders.delete(found.id)
   return noBody()
 }
-
-// --- user -------------------------------------------------------------------
 
 async function createUser({ request }) {
   const body = await readBody(request)

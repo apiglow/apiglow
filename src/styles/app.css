@@ -1,18 +1,11 @@
 @import "tailwindcss";
 
-/* All standard themes included (cost: CSS variables only) so that
-   theme.available is genuinely free on the end user's side without a rebuild. */
 @plugin "daisyui" {
   themes: all;
 }
 
-/* Display serif for titles (docs/architecture.md §5.9). Variable weight, latin
-   subset only: prose and code never use it, so the missing subsets can at
-   worst affect a heading typed in another script — the serif stack below
-   picks those up. The URL is deliberately opaque to the bundler (lib mode
-   would inline it into app.css as base64): the woff2 travels next to app.css
-   like i18n/*.json, copied there by the `display-font` Vite plugin, and is
-   credited in the About dialog (OFL). */
+/* Unresolvable on purpose: a URL the bundler resolves is inlined as base64. The
+   `display-font` Vite plugin puts the woff2 next to app.css. */
 @font-face {
   font-family: "Source Serif 4 Variable";
   font-style: normal;
@@ -21,52 +14,32 @@
   src: url("./fonts/source-serif-4-latin-wght-normal.woff2") format("woff2-variations");
 }
 
-/* ApiGlow design tokens. The type scale and spacing rhythm exist so that
-   components stop inventing sizes call site by call site: chrome uses these
-   utilities (`text-display`, `text-label`, `mt-section`, …), never raw
-   arbitrary values. `--font-display` is reserved for titles — UI chrome and
-   body text stay on the system sans stack. */
 @theme {
   --font-display: "Source Serif 4 Variable", "Iowan Old Style", "Palatino Linotype", Georgia,
     "Times New Roman", serif;
 
-  /* Page/operation title */
   --text-display: 2rem;
   --text-display--line-height: 1.2;
   --text-display--font-weight: 600;
   --text-display--letter-spacing: -0.01em;
-  /* Section heading (h2 scale) */
   --text-heading: 1.375rem;
   --text-heading--line-height: 1.25;
   --text-heading--font-weight: 600;
   --text-heading--letter-spacing: -0.005em;
-  /* Sub-heading (h3 scale) */
   --text-subheading: 1.125rem;
   --text-subheading--line-height: 1.3;
   --text-subheading--font-weight: 600;
-  /* Small-caps micro-label structuring dense panels (LANGUAGE, CREDENTIALS…);
-     always paired with `uppercase`. */
   --text-label: 0.6875rem;
   --text-label--line-height: 1.2;
   --text-label--font-weight: 600;
   --text-label--letter-spacing: 0.08em;
 
-  /* Vertical rhythm of the doc column: gap between sections, between blocks
-     inside a section, between rows of a block, and inline breathing room. */
   --spacing-section: 2.5rem;
   --spacing-block: 1.25rem;
   --spacing-row: 0.75rem;
   --spacing-inline: 0.5rem;
 }
 
-/* Text hierarchy without opacity: `opacity-*` dims descendants (badges, icons)
-   and multiplies against itself when nested — a mixed color does neither, and
-   keeps the theme's ink hue. These two levels replace opacity-50/60/70 on text
-   as components get restyled.
-   Both ratios are floored by WCAG AA rather than by taste: on the apiglow pair
-   — the two themes the axe sweep gates `color-contrast` on (§12) — 70 % and
-   66 % of the ink are what clears 4.5:1 on the lightest surface. The hierarchy
-   they buy is small on purpose; the contrast is not negotiable. */
 @utility text-subtle {
   color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
@@ -74,22 +47,10 @@
   color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
 }
 
-/* The same idea one step further out: a secondary level *inside* a container
-   that paints its own text — an alert, a colored badge, the navy request
-   panel. `text-subtle` cannot serve there, it would swap the container's ink
-   for the theme's. Mixing `currentColor` keeps the hue and, like the two
-   above, leaves badges and icons at full strength — which is the whole reason
-   these exist instead of `opacity-*`. */
 @utility text-quiet {
   color: color-mix(in oklab, currentColor 75%, transparent);
 }
 
-/* daisyUI dims a handful of text roles below the AA floor with its own tokens
-   (`menu-title`, `stat-title`, `label`, table heads, inactive tabs). They are
-   labels, not decoration — read at 11–12 px, they are exactly the text a
-   low-contrast recipe hurts most — so the design layer takes them over, at the
-   same level as any other secondary text. Everything else about the components
-   is left alone. */
 .menu-title,
 .stat-title,
 .label,
@@ -99,11 +60,6 @@
   color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
-/* Separator grammar of the doc column's stacked rows (parameters, schema
-   properties, response headers): a thin rule between siblings, none after the
-   last. One definition — it is the column's core layout, and five hand-copied
-   class strings drifted invisibly. The vertical padding stays at the call site:
-   it is what distinguishes a top-level row from a nested one. */
 @utility api-row {
   border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 60%, transparent);
   &:last-child {
@@ -111,18 +67,6 @@
   }
 }
 
-/* The signature pair, default out of the box (theme.default). Flat surfaces
-   (depth/noise 0), 1px borders, restrained radii; semantic colors are chosen
-   dark enough (light side) / light enough (dark side) that daisyUI's `-soft`
-   derivations — the method badges, the most visible element of the app — stay
-   readable against the tinted base, which the stock themes never guaranteed.
-   `-soft` paints the token itself as ink on an 8 % wash of it over base-100, so
-   the constraint that fixes each hue is that ratio, not the ratio on the plain
-   surface: red at #dc2626 clears white at 4.83:1 and its own wash at only
-   4.36:1. Every semantic color below is floored at 4.5:1 in that derivation.
-   `--color-neutral` is outside that set on purpose: it is a surface, dark on
-   both halves, that carries `--color-neutral-content` — nothing inks WITH it,
-   so a badge with no semantic color is `badge-ghost` (§12). */
 @plugin "daisyui/theme" {
   name: "apiglow";
   default: true;
@@ -191,17 +135,8 @@
   --noise: 0;
 }
 
-/* Below lg, the nav and the try-it leave the 3-column flow: nav as an off-canvas
-   drawer, try-it as a bottom sheet. Written in CSS rather than with daisyUI's
-   `drawer` component, which imposes a grid enclosing ALL the content (header
-   included) and would break the full-width header above the columns.
-   The panels keep their DOM node: moving the try-it up into a <dialog>
-   would replay connectedCallback and reset the in-progress request.
-   The transition on `visibility` (a discrete property: it flips at the end when
-   hiding it, immediately when showing it) takes the closed panel out of
-   tab order and clicks without breaking the closing animation.
-   No `display` here: the `hidden` class must stay in sole control of the
-   try-it's visibility outside of an operation route. */
+/* No `display` on the panels: unlayered, it would beat the `hidden` class that
+   removes the try-it outside operation routes. */
 @media (width < 64rem) {
   .api-offcanvas {
     position: fixed;
@@ -234,8 +169,6 @@
     box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.18);
     transform: translateY(100%);
   }
-  /* Scrim common to both panels; touch-action blocks scrolling of the content
-     behind it with touch input. */
   .api-scrim {
     position: fixed;
     inset: 0;
@@ -250,10 +183,6 @@
     opacity: 1;
     visibility: visible;
   }
-  /* The try-it FAB steps out of the way while the reader scrolls down and
-     comes back on the way up (`panels.js`). `visibility` rather than opacity
-     alone: away, it is off the screen, and a control the thumb cannot reach
-     has no business staying in the tab order. */
   .fab {
     transition: transform 0.2s ease, visibility 0.2s;
   }
@@ -262,13 +191,6 @@
     visibility: hidden;
   }
 
-  /* The spec selector sits mid-header, between the brand and the tools, so
-     daisyUI's start-aligned list starts around 250 px and its fixed 18 rem run
-     off the right edge of a phone — the page gained a horizontal scroll. Below
-     lg it drops to a header-wide sheet instead: `fixed` with only the inline
-     axis pinned keeps the static block position, i.e. straight under the
-     trigger. End-alignment would not have helped, the trigger is too far left
-     for an 18 rem list to hang from its right edge either. */
   spec-switcher .dropdown-content {
     position: fixed;
     inset-inline: 0.5rem;
@@ -276,11 +198,6 @@
   }
 }
 
-/* Nav active entry: a primary rail and a tint instead of daisyUI's filled
-   neutral block — the filled block reads as a button, the rail reads as a
-   position. Scoped to the nav: menu-active elsewhere (dropdowns) keeps the
-   stock treatment, where "selected item" IS the right semantics. The inset
-   shadow paints the rail without shifting layout the way a border would. */
 api-nav .menu .menu-active {
   background: color-mix(in oklab, var(--color-primary) 8%, transparent);
   color: var(--color-primary);
@@ -288,10 +205,6 @@ api-nav .menu .menu-active {
   font-weight: 500;
 }
 
-/* The rail slides in rather than blinking. Declared on every entry and not on
-   `.menu-active`: a transition needs a state to leave, and the class is
-   toggled on live nodes — a route change re-highlights, it does not re-render
-   the list. */
 api-nav .menu li > a,
 api-nav .menu li > button {
   transition:
@@ -300,58 +213,34 @@ api-nav .menu li > button {
     color 0.15s ease;
 }
 
-/* Everywhere else the stock filled block stands, and it paints its own ink —
-   but only on itself. The secondary lines inside a selected row (a spec's id,
-   an environment's base URL, a search result's path) carry `text-subtle` /
-   `text-faint`, which resolve against the theme's base-content and land dark
-   ink on the dark fill. Inside the fill they take `currentColor`, which is
-   exactly what `text-quiet` exists for. */
+/* These utilities mix the theme's base-content, unreadable on daisyUI's filled
+   active row. */
 .menu-active :is(.text-subtle, .text-faint) {
   color: color-mix(in oklab, currentColor 75%, transparent);
 }
 
-/* An empty `.divider` is a plain rule: daisyUI zeroes its gap for that case,
-   but the menu it sits in sets a 0.5rem gap on its items, and the divider is
-   a flex box whose two halves take it — the separator came out drawn as two
-   segments with a notch in the middle. */
+/* The gap daisyUI gives menu entries would cut an empty divider in two. */
 .menu .divider {
   gap: 0;
 }
 
-/* daisyUI answers `:focus-visible` on a menu entry with a 10 % tint of
-   base-content and an explicit `outline-style: none`. On a nav that lists a
-   whole API, that tint is the entire keyboard position indicator — and it is
-   the same treatment `:hover` gets, so the keyboard has no signal of its own.
-   The ring is restored for every menu the app renders, dropdowns included:
-   what makes the difference readable is the outline, not the fill.
-   The selector carries one class more than daisyUI's own, which is what makes
-   it win without an `!important`. */
+/* daisyUI sets `outline-style: none` here and gives focus the same faint tint as
+   hover. */
 .menu li:not(.menu-title) :is(a, button, summary):focus-visible {
   outline: 2px solid var(--color-base-content);
   outline-offset: -2px;
 }
 
-/* Declared tab stops on scrolling blocks that hold nothing focusable
-   (`scrollBlock` in a11y.js, architecture.md §12). `currentColor` because
-   these sit on two unrelated grounds — the theme's own surfaces and the
-   try-it's fixed navy panel — and each one already states the ink that reads
-   on it. Inset, because the block is often flush inside a frame that clips
-   (`.md-code` is `overflow: hidden`). */
+/* Inset: the block often sits flush in an `overflow: hidden` frame, which would
+   clip an outer ring. */
 .api-scrollport:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 
-/* Sanitized Markdown content (OpenAPI descriptions, .md pages). Tailwind's
-   preflight neutralizes default styles; the minimum is restored here,
-   without the typography plugin (closed dependency list). */
 .md-content {
   line-height: 1.65;
 }
-/* Prose headings ride the same scale as the app's own (a docs page and an
-   operation page sit side by side in the nav): the tokens, not copies of their
-   values, so tuning the scale carries the Markdown along. h1 is one notch under
-   `--text-display` — a page title competing with an endpoint's was too loud. */
 .md-content h1 {
   font-family: var(--font-display);
   font-size: 1.75rem;
@@ -389,35 +278,21 @@ api-nav .menu li > button {
 .md-content a { text-decoration: underline; }
 .md-content summary { cursor: pointer; font-weight: 600; }
 .md-content details { margin: 0.5rem 0; }
-/* Dimmed through a mixed color, not opacity (the token rule): opacity would
-   fade a badge or a link sitting inside the quote along with the prose. */
 .md-content blockquote {
   border-inline-start: 3px solid var(--color-base-300);
   padding-inline-start: 1rem;
   margin: 0.75rem 0;
   color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
 }
-/* Callouts (GFM alerts, docs/docs-pages.md §4.2): the stock alert reads as a
-   component dropped into prose; trading its frame for a left accent ties it to
-   the blockquote it degrades from. currentColor is the soft alert's own
-   semantic text color, so the accent follows the callout type for free. */
 .md-content .md-callout {
   border: 0;
   border-inline-start: 3px solid currentColor;
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-/* The announcement strip (docs/architecture.md §5.17): its message is inline
-   Markdown painted over a solid alert color, where a code span's own base-200
-   background is both foreign and barely readable. currentColor tints it with
-   the level's own text color instead, so one rule covers all four. */
 .api-announcement .md-content code {
   background: color-mix(in oklab, currentColor 15%, transparent);
 }
-/* API references in prose (docs/docs-pages.md §4.4). An enriched link stays a
-   sentence-level link — the badge rides inline with the text, it does not
-   turn the phrase into a card. A broken reference is struck through and
-   coloured: the author has to see it, the reader has to not follow it. */
 .md-content .apidoc-op-link {
   display: inline-flex;
   align-items: baseline;
@@ -451,11 +326,6 @@ api-nav .menu li > button {
 .md-content .apidoc-op-path { background: transparent; padding: 0; }
 .md-content .apidoc-op-summary { opacity: 0.75; font-size: 0.9em; }
 
-/* Variable chips (docs/docs-pages.md §12). A RESOLVED value is plain text and
-   gets nothing — the snippet has to read as the snippet. Only the two states
-   that need saying carry a chip: a hidden value and a name nothing resolves.
-   Baseline-aligned and sized in `em` so a chip sitting inside a fence follows
-   the code's own metrics instead of the page's. */
 .md-content .md-var {
   display: inline-flex;
   align-items: baseline;
@@ -465,21 +335,16 @@ api-nav .menu li > button {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.85em;
   vertical-align: baseline;
-  /* Stated, not inherited: inside a fence the chip lands in a highlighted
-     token and would otherwise wear its syntax colour — chosen against the
-     code's background, not against the chip's. */
+  /* Not redundant: inside a highlighted fence the chip would inherit its token's
+     syntax color. */
   color: var(--color-base-content);
 }
 .md-content .md-var-masked {
   background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
 }
-/* Dimmed by `text-faint`, not by opacity: the utility is floored by AA and the
-   chip already carries the ink the dots would otherwise wash out. */
 .md-content .md-var-dots {
   letter-spacing: 0.1em;
 }
-/* A warning, not an error: the page is fine, the reader's environment is
-   incomplete — and the button says the fix is one click away. */
 .md-content .md-var-missing {
   background: color-mix(in oklab, var(--color-warning) 18%, transparent);
   color: var(--color-base-content);
@@ -490,14 +355,8 @@ api-nav .menu li > button {
   background: color-mix(in oklab, var(--color-warning) 30%, transparent);
 }
 
-/* Inside a tab group the container owns the spacing (its own margin and gap):
-   the panels' own vertical margin would add a gap above a snippet that is the
-   only thing visible. */
 .md-content .code-tabs pre { margin: 0; }
 
-/* Prose components (docs/docs-pages.md §4.6). A card grid reuses the frame of
-   the operation cards above rather than inventing a second one — a docs page
-   holds both, and two card looks side by side would read as two features. */
 .md-content .md-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -515,16 +374,11 @@ api-nav .menu li > button {
 }
 .md-content a.md-card:hover { background: var(--color-base-200); }
 .md-content .md-card-title { font-weight: 600; }
-/* The body is prose the author wrote inside the card: its own paragraph
-   margins would push the card open at both ends. */
 .md-content .md-card-body { font-size: 0.9em; opacity: 0.85; }
 .md-content .md-card-body > :first-child { margin-top: 0; }
 .md-content .md-card-body > :last-child { margin-bottom: 0; }
 .md-content .md-card-broken { border-color: var(--color-error); }
 
-/* Steps: numbered markers in a left gutter joined by one line, the same rail
-   the scenario view uses — a sequence reads the same wherever it appears. The
-   marker is opaque, which is what hides the line behind it. */
 .md-content ol.md-steps {
   list-style: none;
   counter-reset: md-step;
@@ -564,12 +418,7 @@ api-nav .menu li > button {
 .md-content .md-step-title { font-weight: 600; margin: 0.15rem 0 0.35rem; }
 .md-content .md-steps > li > :last-child { margin-bottom: 0; }
 
-/* A prose tab panel holds paragraphs, not a snippet: its first block's own top
-   margin would double the container's gap under the tablist. */
 .md-content .md-prose-tabs > section > :first-child { margin-top: 0; }
-/* Horizontal rules only: the full grid framed every cell and read as a
-   spreadsheet; the header carries the small-caps micro-label of the app's own
-   dense panels, so a prose table and a parameter table speak one language. */
 .md-content table { margin: 0.75rem 0; border-collapse: collapse; }
 .md-content th, .md-content td {
   border: 0;
@@ -586,9 +435,6 @@ api-nav .menu li > button {
   border-bottom-color: var(--color-base-300);
 }
 
-/* Header of a standalone fenced block (docs/docs-pages.md §4.3): the language
-   token and a copy button. The frame owns the radius so the header and the
-   <pre> meet on a hairline instead of two rounded corners. */
 .md-content .md-code {
   margin: 0.75rem 0;
   border: 1px solid color-mix(in oklab, var(--color-base-300) 60%, transparent);
@@ -611,17 +457,10 @@ api-nav .menu li > button {
   font-weight: var(--text-label--font-weight);
   letter-spacing: var(--text-label--letter-spacing);
   text-transform: uppercase;
-  /* 60 % read as the micro-label it is and measured 4.11:1 at 11 px — under
-     the floor rule 15 gates on. Dimmed as far as AA allows, not as far as it
-     looked good. */
   color: color-mix(in oklab, var(--color-base-content) 75%, transparent);
 }
 .md-content .md-code pre { margin: 0; border: 0; border-radius: 0; }
 
-/* Changelog pages (docs/docs-pages.md §4.5): `kind: 'changelog'` on the nav
-   entry, and each h2 is a release on a timeline — dot in the left gutter, one
-   continuous line joining them. The date travels in the heading text; a
-   convention plus CSS, so the page stays a plain changelog anywhere else. */
 .md-content.md-changelog {
   position: relative;
   padding-inline-start: 2rem;
@@ -638,7 +477,6 @@ api-nav .menu li > button {
   position: relative;
   margin-top: var(--spacing-section);
 }
-/* Dot centered on the gutter line, on the heading's first text line. */
 .md-content.md-changelog h2::before {
   content: "";
   position: absolute;
@@ -651,27 +489,17 @@ api-nav .menu li > button {
   border: 2px solid var(--color-primary);
 }
 
-/* ToC entry of the section being read (docs/docs-pages.md §5): position, not
-   selection — color and weight, no filled block. */
 md-page a.md-toc-active {
   color: var(--color-primary);
   font-weight: 500;
 }
 
-/* Query match inside a palette result: the theme's own tint instead of the
-   browser's highlighter yellow, and no color flip — the mark must survive
-   sitting inside the active (filled) row. */
 search-palette mark {
   background: color-mix(in oklab, var(--color-primary) 18%, transparent);
   color: inherit;
   border-radius: 0.125rem;
 }
 
-/* Scenario step rail: numbered markers in a left gutter, one line joining
-   them. The marker takes
-   the step's verdict color once a run has one, and the active step — the one
-   a capture landed on, or the run's current position — is the anchored card.
-   Keyed on data attributes so every class stays static (rule 2). */
 .api-step-rail {
   position: relative;
   padding-inline-start: 2.5rem;
@@ -723,23 +551,8 @@ search-palette mark {
   color: var(--color-primary-content);
 }
 
-/* `collapse` on a `<details>`: daisyUI animates the grid track (0fr → 1fr) and
-   Chrome interposes `::details-content`, whose height animates too.
-   The pseudo-element's discrete values (visibility, content-visibility,
-   overflow) only flip mid-transition, to keep the content
-   painted while the frame moves — hence two artifacts:
-
-   - on unfolding, the content overflows the still-small frame as long as the clip
-     isn't applied (it is, after a delay);
-   - on folding, Chrome lets the content layer trail beyond the frame that's
-     shrinking — painted but out of flow (it no longer responds to hit-testing), so
-     clipped by nothing, not even an `overflow: clip` on the `details`: a
-     ghost of the content displays over the next section.
-
-   A permanent clip and a transition reduced to geometry fix both: unfolding
-   reveals the content at the frame's pace, and folding becomes
-   instant — the content no longer being rendered as soon as you click, its `auto`
-   height is 0. A clean fold beats a ghost fold. */
+/* Chrome also animates `::details-content`: without a permanent clip and a
+   geometry-only transition, content paints outside the frame while it moves. */
 details.collapse::details-content {
   overflow: clip;
   transition:
@@ -747,21 +560,12 @@ details.collapse::details-content {
     padding 0.1s ease-out 20ms;
 }
 
-/* The mirror image of the rule below: a keyboard shortcut is advertised only
-   where there is a keyboard to press it with. The search field's `Ctrl K` chip
-   and the palette's ↑↓/⏎/esc legend name gestures a finger cannot make, and the
-   chip costs 90 px of a field that has 300 to work with. Same predicate as the
-   hover reveal — a fine pointer is what separates a workstation from a phone —
-   and stated as a removal, so nothing has to restore a display value. */
 @media (hover: none), (pointer: coarse) {
   .api-kbd-hint {
     display: none;
   }
 }
 
-/* Action revealed on hover of its row (URL copy button): hover
-   doesn't exist with touch, where the button must therefore stay permanently visible —
-   hence fading it out conditioned on a fine pointer rather than a flat opacity-0. */
 .api-hover-reveal {
   opacity: 0.6;
   transition: opacity 0.15s;
@@ -783,20 +587,14 @@ details.collapse::details-content {
   }
 }
 
-/* Request field actually filled in (parameters, body properties): a
-   placeholder is just an example, an entered value truly goes out on the
-   network — in a fairly full body form, the two used to read
-   the same. The marking yields to `input-error` (missing variable), which
-   speaks to a more urgent problem, and relies on the systematic placeholder
-   set by `leafField`: without a placeholder, `:placeholder-shown` never
-   matches and an empty field would pass for filled. */
+/* Every `.api-leaf` needs a placeholder: without one `:placeholder-shown` never
+   matches and an empty field looks filled. */
 .api-leaf:not(:placeholder-shown):not(.input-error) {
   border-color: color-mix(in oklab, var(--color-primary) 55%, transparent);
   background-color: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
   font-weight: 500;
 }
 
-/* Heading anchors (¶): discreet, visible on hover of the heading. */
 .md-anchor {
   margin-inline-start: 0.4rem;
   opacity: 0;
@@ -811,9 +609,6 @@ details.collapse::details-content {
   opacity: 0.6;
 }
 
-/* Try-it code panels (cURL preview, response): fixed navy background,
-   deliberately independent of the active theme — hence a dedicated
-   hljs token palette (fixed too), instead of the semantic colors. */
 .api-code-panel {
   background: #151b2c;
   color: #e6e9f0;
@@ -832,18 +627,10 @@ details.collapse::details-content {
 .api-code-panel .hljs-title, .api-code-panel .hljs-built_in,
 .api-code-panel .hljs-type, .api-code-panel .hljs-class { color: #d2a8ff; }
 .api-code-panel .hljs-meta, .api-code-panel .hljs-deletion { color: #ffa657; }
-/* Inlaid body editor: the text is transparent (the highlighted code is
-   behind it), only the caret and selection stay visible. */
 .api-code-panel textarea { caret-color: #e6e9f0; }
 .api-code-panel textarea::selection { background: rgba(125, 140, 180, 0.4); color: transparent; }
 .api-code-panel textarea.input-error { outline: 1px solid #f87171; outline-offset: -1px; }
 
-/* Try-it send widget: "laser" bar + electric dot + micro-stats.
-   Palette taken from the active theme (primary on the way out, accent on the way
-   back, error on network failure) — a fixed neon would be illegible on the light
-   themes the end user can activate via theme.available.
-   At rest the widget is fully transparent but keeps its place: making it
-   absent from the DOM would make the send row jump on every request. */
 .api-send-meter {
   opacity: 0;
   transition: opacity 0.6s ease;
@@ -871,8 +658,6 @@ details.collapse::details-content {
   color: var(--color-error);
 }
 
-/* clip-path rather than width: the progression triggers no layout and the
-   gradient doesn't distort. Values are set inline by the JS. */
 .api-send-beam {
   position: absolute;
   inset: 0;
@@ -888,9 +673,8 @@ details.collapse::details-content {
     var(--color-primary)
   );
 }
-/* The return trip is opaque, and its tail fades toward the outbound color: laid
-   over an already-full primary bar, a gradient toward transparent (symmetric to
-   the outbound trip) would let the primary show through and read as the same bar. */
+/* Opaque on purpose: it lies over the full primary beam, which a transparent
+   tail would let through. */
 .api-send-beam-in {
   clip-path: inset(0 0 0 100%);
   background: linear-gradient(
@@ -920,8 +704,6 @@ details.collapse::details-content {
   transition-timing-function: linear;
 }
 
-/* Server wait: the bar stops before the end (never a false
-   completion) and the dot becomes a ring spinning at its tip. */
 .api-send-rail.is-waiting .api-send-spark {
   width: 0.75rem;
   height: 0.75rem;
@@ -959,26 +741,10 @@ details.collapse::details-content {
   }
 }
 
-/* Arrival of a response: the status pill pulses once in its own
-   color. `currentColor` picks it up as-is (STATUS_PILL already sets it as
-   `text-*`), which avoids a glow per status-code family — hence a
-   dynamically built class. Played only once: the class is only set on the
-   rendering of a fresh response, and each render creates a new pill.
-   The pill is a flex child: its box is blockified, `transform` and
-   `box-shadow` apply to it (they would have no effect on an inline span). */
 .api-status-flash {
   animation: api-status-glow 1s ease-out, api-status-pop 0.45s ease-out;
 }
 
-/* Two glow layers: a tight, dense halo that gives the sparkle, a
-   large, diffuse bloom that gives the reach — a single shadow would force a choice.
-   The pill brightens at the same time (denser background + `brightness`), and
-   that's what carries the effect: `.api-code-panel` is overflow-hidden and
-   the header only has 6 px of margin, so the glow gets clipped at the top, whereas
-   the pill's own sparkle never is. The contrast rests on the
-   peak — `brightness` pushes the text along with the background.
-   `background-color` is deliberately absent from the 100% mark: the implicit keyframe
-   picks up the theme's value (`bg-*-400/15`) and fades back to it. */
 @keyframes api-status-glow {
   0% {
     box-shadow:
@@ -1008,17 +774,12 @@ details.collapse::details-content {
   }
 }
 
-/* Reduced motion: the glow stays — it's what notifies —, the pop goes away. */
 @media (prefers-reduced-motion: reduce) {
   .api-status-flash {
     animation: api-status-glow 1s ease-out;
   }
 }
 
-/* No blanket opacity: the labels carry `text-subtle` and the total stays full
-   ink. A container opacity would have multiplied against theirs and dropped
-   the whole row under the AA floor — the exact failure mode `text-subtle`
-   exists to avoid. */
 .api-send-stats {
   font-size: 0.625rem;
   line-height: 1;
@@ -1037,38 +798,22 @@ details.collapse::details-content {
   }
 }
 
-/* Tab bars — response codes, the try-it's pretty/raw/headers, a docs page's
-   code-tab group: the underline travels with the color instead of jumping.
-   Same reason as the nav rail for putting it on `.tab` rather than on
-   `.tab-active`. */
 .tabs .tab {
   transition:
     border-color 0.15s ease,
     color 0.15s ease;
 }
 
-/* daisyUI caps the modal box at `100vh`. On a phone that unit is the *large*
-   viewport — the one with the browser's toolbar retracted — so a tall dialog
-   (settings, the environment manager) is laid out under a toolbar that is
-   showing, and its last rows cannot be scrolled into view. `dvh` follows the
-   toolbar, and the inset keeps the box's rounded corners off the screen edges
-   instead of running it flush top and bottom. The dialogs that set their own
-   height keep it: this is a cap, and theirs is lower. */
+/* daisyUI caps it at `100vh`, which on phones extends under the browser toolbar. */
 .modal-box {
   max-height: calc(100dvh - 2rem);
 }
 
-/* The reduced-motion contract, for everything the design layer moves and for
-   the one thing the library moves without asking: daisyUI's modal box slides
-   and scales in (`translate`/`scale`, .3s) and guards none of it, and the
-   search palette is the modal a reader opens on every Cmd-K. The fade stays —
-   it says "this arrived" without moving anything. */
+/* daisyUI's modal box slides and scales with no reduced-motion guard. */
 @media (prefers-reduced-motion: reduce) {
   api-nav .menu li > a,
   api-nav .menu li > button,
   .tabs .tab,
-  /* The FAB still leaves and comes back — that is the state, not the motion.
-     Only the slide goes; `visibility` is discrete and flips either way. */
   .fab {
     transition: none;
   }
@@ -1079,13 +824,7 @@ details.collapse::details-content {
   }
 }
 
-/* highlight.js tokens mapped onto DaisyUI's semantic colors: the
-   coloring automatically follows the active theme, without an hljs stylesheet. */
 .hljs { color: var(--color-base-content); }
-/* The one dimmed token, dimmed by a color and not by `opacity`: at 55 % the
-   comment read 3.55:1 on `apiglow` (`npm run report:contrast`), and the
-   opacity also reached inside `.api-code-panel`, whose comment color is fixed
-   and not ours to dim. 66 % is the `text-faint` level, floored on the pair. */
 .hljs-comment, .hljs-quote {
   color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
   font-style: italic;

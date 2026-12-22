@@ -1,20 +1,6 @@
 import { placeOf } from '../locate.js'
 import { pointer } from '../pointer.js'
 
-// A Security Requirement asking a scheme for a scope it does not have. For an
-// `oauth2` scheme, the scopes an operation lists are what a client asks the
-// authorization server for, and the flows' `scopes` maps are the ones that
-// exist: one missing there is a typo or a renamed scope. This documentation's
-// try-it preselects the operation's scopes among those the flow declares, so
-// it drops this one, and the token it fetches lacks what the call needs. In
-// 3.0, a requirement on a scheme other than `oauth2` and `openIdConnect` MUST
-// list nothing (3.1 allows role names there).
-//
-// `openIdConnect` scopes are declared in the provider's discovery document,
-// out of reach here; a scheme that is not declared is
-// `security-scheme-declared`'s, a list that is not a list `field-value-kind`'s.
-// One check per scope that should not be there.
-
 export const securityScopes = {
   id: 'security-scopes',
   category: 'correctness',
@@ -43,8 +29,6 @@ export const securityScopes = {
   },
 }
 
-// The scopes a requirement may list for this scheme → a Set, or null when no
-// verdict is possible.
 function declaredScopes(scheme, minor) {
   if (scheme.type === 'oauth2') {
     const flows = scheme.flows

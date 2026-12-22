@@ -6,10 +6,6 @@ import {
   voidCredentials,
 } from '../src/env/host-credentials.js'
 
-// docs/host-credentials.md §9 — the pure core of the host bridge: expansion,
-// merge order, single-flight, and the failure modes that must never reach the
-// UI as anything but a console warning.
-
 const bearer = { name: 'bearerAuth', type: 'http', scheme: 'bearer' }
 const basic = { name: 'basicAuth', type: 'http', scheme: 'basic' }
 const apiKey = { name: 'apiKeyAuth', type: 'apiKey', in: 'header', paramName: 'X-Api-Key' }
@@ -52,9 +48,6 @@ describe('expandCredentialMap', () => {
     expect(unknown).toEqual(['nopeAuth'])
   })
 
-  // The promise of §3: a provider cannot invent variable names outside the
-  // conventional ones — otherwise the overlay would stop being confined to
-  // credentials, and the merge could no longer claim to be neutral elsewhere.
   it('refuses a suffix that is not a conventional field of the scheme', () => {
     const { values, unknown } = expandCredentialMap(
       { basicAuth: { username: 'u', role: 'admin' }, bearerAuth: { token: 'x' } },
@@ -91,9 +84,6 @@ describe('effectiveVariables', () => {
     )
   })
 
-  // Only the overlay's own names get the fall-through: an empty env variable
-  // nothing covers must stay present and empty, which is how the rest of the
-  // app already says "missing".
   it('keeps an empty environment variable the host does not cover', () => {
     const merged = effectiveVariables(host, env({ other: '' }))
     expect(merged.other).toEqual({ value: '', sensitive: false })
@@ -140,13 +130,10 @@ describe('HostCredentials', () => {
     expect(host.set({ bearerAuth: 'tok' })).toBe(true)
     expect(host.covers('auth.bearerAuth')).toBe(true)
     expect(changes).toHaveLength(1)
-    // Same value again: no event, so nothing downstream re-renders for nothing.
     expect(host.set({ bearerAuth: 'tok' })).toBe(false)
     expect(changes).toHaveLength(1)
   })
 
-  // Per-scheme replace: a host that stops sending the password must not leave
-  // the previous one behind.
   it('replaces a scheme wholesale and leaves the others alone', () => {
     const host = made()
     host.set({ bearerAuth: 'tok', basicAuth: { username: 'u', password: 'p' } })
@@ -207,7 +194,6 @@ describe('HostCredentials', () => {
     const [a, b] = await Promise.all([host.request('initial'), host.request('manual')])
     expect(calls).toBe(1)
     expect([a, b]).toEqual([true, true])
-    // Once settled, the next need starts a fresh call.
     await host.request('manual')
     expect(calls).toBe(2)
   })
@@ -246,7 +232,6 @@ describe('HostCredentials', () => {
     expect(host.clear()).toBe(true)
     expect(host.values()).toEqual({})
     expect(host.hasProvider).toBe(true)
-    // Already empty: nothing changed, nothing to announce.
     expect(host.clear()).toBe(false)
   })
 

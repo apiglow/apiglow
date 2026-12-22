@@ -8,15 +8,10 @@
     <link rel="icon" href="/demo/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <!-- The demo petstore API (/demo-api/…) is answered in the browser by a
-         service worker: no backend, no CORS. Registered before the app so the
-         worker is in control by the time anything can be sent. -->
+    <!-- Not part of an install: a service worker answers the demo API (/demo-api/…). -->
     <script src="/demo/register-mock-sw.js"></script>
-    <!-- A docs page carried by this very file (docs/docs-pages.md §2.6): the
-         config below names it by id, no file involved. The type must be
-         non-executable — a bare <script> would run this markdown as
-         JavaScript — and the indentation shared by every line is removed by
-         the loader, so the block can sit in the page like any other markup. -->
+    <!-- A docs page carried by this file (docs/docs-pages.md §2.6). Its type must be
+         non-executable, or the browser runs the markdown as JavaScript. -->
     <script type="text/markdown" id="doc-carried">
       # Carried by the page
 
@@ -48,8 +43,6 @@
       under `content` — see the CDN demo page, whose manifest does exactly
       that.
     </script>
-    <!-- "daisybrand" in theme.custom is the showcase host-defined theme
-         (docs/custom-themes.md): the built-in dark rebranded, no rebuild. -->
     <script id="api-doc-config" type="application/json">
     {
       "openapi": {

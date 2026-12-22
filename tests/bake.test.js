@@ -6,13 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { bake } from '../scripts/bake.mjs'
 import { run as cli } from '../scripts/cli.mjs'
 
-// The bake (docs/seo.md §4) run end to end on the e2e petstore fixture: the
-// config goes in, the static tree comes out. Two things are worth testing here
-// and nowhere else — that the tree has the shape §4 specifies, and that every
-// link in the generated files names a file the same run wrote. The generators
-// themselves are snapshot-tested one by one; what only this test can see is
-// whether they were wired to the same layout.
-
 const BASE = new URL('../', import.meta.url)
 const SITE = 'https://docs.example.com/'
 
@@ -35,21 +28,13 @@ const run = (config, options = {}) => bake({ config, base: BASE, siteUrl: SITE, 
 
 const paths = (files) => [...files.keys()].sort()
 
-// Every URL a generated file points at that names the baked tree — as opposed
-// to the schema and the host page, which the install serves and the bake never
-// writes.
 const BAKED = /^(op|page|scenario)\/|^(overview\.html|llms\.txt|llms-full\.txt|sitemap\.xml)$/
 
-// A workflow document this project did not write, declared as it stands: YAML,
-// two workflows, its own `sourceDescriptions` naming a schema the bake never
-// loads (docs/scenario-handoff.md §2.1).
 const THIRD_PARTY = {
   ...PETSTORE,
   scenarios: [{ id: 'pets', url: '/tests/e2e/fixtures/e2e-third-party.arazzo.yaml' }],
 }
 
-// The other carrier: a document straight in the config, with no file of its own
-// anywhere for the bake to copy.
 const CARRIED = {
   arazzo: '1.1.0',
   info: { title: 'Carried', version: '1.0.0' },
@@ -80,7 +65,6 @@ describe('bake', () => {
     expect(paths(files)).toMatchSnapshot()
   })
 
-  // A baked file is read where nobody knows the environment's variables.
   it('fills the declared environment variables into the base URL it publishes', async () => {
     const regional = {
       ...PETSTORE,
@@ -90,7 +74,6 @@ describe('bake', () => {
     }
     const { files } = await run(regional)
     expect(files.get('llms.txt')).toContain('Base URL: https://api.e2e.test/v1')
-    // One it cannot publish — a secret, or unset — gives way to the document's server.
     const secret = {
       ...regional,
       environments: [
@@ -113,28 +96,20 @@ describe('bake', () => {
     const { files } = await run(PETSTORE)
     const recipe = recipeIn(files, 'scenario/onboarding.arazzo.json')
     expect(recipe.arazzo).toBe('1.1.0')
-    // Generated from the envelope, and pointed at the schema as the deployed
-    // site serves it: a runner that fetches this file resolves its source.
     expect(recipe.sourceDescriptions).toEqual([
       { name: 'openapi', url: `${SITE}tests/e2e/fixtures/e2e-api.json`, type: 'openapi' },
     ])
-    // Baked, the map hands an agent that file rather than the address the
-    // config states (docs/scenario-handoff.md §3.2).
     expect(files.get('llms.txt')).toContain(`${SITE}scenario/onboarding.arazzo.json`)
   })
 
   it('copies a declared Arazzo document rather than regenerating it', async () => {
     const { files, warnings } = await run(THIRD_PARTY)
     expect(warnings).toEqual([])
-    // One entry, two workflows, one triple each — and the whole document under
-    // both, since it is the file its author owns that is published (§3.4).
     for (const id of ['create-then-read', 'list-pets']) {
       expect(files.has(`scenario/${id}.md`)).toBe(true)
       expect(files.has(`scenario/${id}.html`)).toBe(true)
       const recipe = recipeIn(files, `scenario/${id}.arazzo.json`)
       expect(recipe.info.title).toBe('Pet operations')
-      // Its own sources, naming a schema this bake never loaded, and its own
-      // workflows: nothing of it passed through our model on the way out.
       expect(recipe.sourceDescriptions.map((source) => source.name)).toEqual([
         'petstore',
         'billing',
@@ -143,15 +118,11 @@ describe('bake', () => {
         'create-then-read',
         'list-pets',
       ])
-      // Including the step no browser can execute: what the CI runner is
-      // handed is not narrowed to what this documentation can run.
       expect(recipe.workflows[0].steps.at(-1)).toMatchObject({
         stepId: 'await-event',
         action: 'receive',
       })
     }
-    // Authored in YAML, served as JSON: `.arazzo.json` is what an agent is told
-    // to fetch, and comments are what that costs.
     expect(files.get('llms.txt')).toContain(`${SITE}scenario/list-pets.arazzo.json`)
   })
 
@@ -161,8 +132,6 @@ describe('bake', () => {
       scenarios: [{ id: 'carried', document: CARRIED }],
     })
     expect(warnings).toEqual([])
-    // No file of its own anywhere, and the same triple: an install that serves
-    // no scenario file still publishes its recipes.
     expect(recipeIn(files, 'scenario/read-account.arazzo.json')).toEqual(CARRIED)
     expect(files.has('scenario/read-account.md')).toBe(true)
   })
@@ -172,8 +141,6 @@ describe('bake', () => {
       await readFile(fileURLToPath(new URL('tests/e2e/fixtures/e2e-api.json', BASE)), 'utf8'),
     )
     const { files, warnings } = await run({ ...PETSTORE, openapi: { spec } })
-    // The scenario is published — only the recipe is not, because its
-    // `sourceDescriptions` would name a document nobody serves.
     expect(files.has('scenario/onboarding.md')).toBe(true)
     expect(files.has('scenario/onboarding.arazzo.json')).toBe(false)
     expect(warnings).toEqual([expect.stringContaining('no Arazzo recipe baked')])
@@ -197,15 +164,11 @@ describe('bake', () => {
     expect(files.get('page/getting-started.html')).toContain(`href="${SITE}#/page/getting-started"`)
     expect(files.get('scenario/onboarding.html')).toContain(`href="${SITE}#/scenario/onboarding"`)
     expect(files.get('overview.html')).toContain(`href="${SITE}#/overview"`)
-    // The one canonical the strategy allows: a served URL pointing at itself.
     expect(files.get('op/listPets.html')).toContain(
       `<link rel="canonical" href="${SITE}op/listPets.html">`,
     )
   })
 
-  // llms.txt v2 discovery: a page names the map covering it, so an agent
-  // landing on a snapshot finds the rest of the documentation without
-  // guessing an address.
   it('declares the covering llms.txt on every page it writes', async () => {
     const { files } = await run(PETSTORE)
     const link = `<link rel="describedby" href="${SITE}llms.txt">`
@@ -232,14 +195,9 @@ describe('bake', () => {
     expect(nested).toEqual(['llms-full.txt', 'llms.txt', 'sitemap.xml'])
     expect(files.has('s/main/op/listPets.md')).toBe(true)
     expect(files.has('s/other/op/listInvoices.md')).toBe(true)
-    // Recipes nest with everything else — scenarios are declared inside a
-    // `specs[]` entry, so this is the only place they could go.
     expect(files.has('s/main/scenario/onboarding.arazzo.json')).toBe(true)
-    // One map for the whole site, covering both specs, and the app links carry
-    // the prefix the router builds.
     expect(files.get('llms.txt')).toContain(`${SITE}s/other/op/listInvoices.md`)
     expect(files.get('s/main/op/listPets.html')).toContain(`href="${SITE}#/s/main/op/listPets"`)
-    // A nested page is covered by that one root map, not by a per-spec one.
     expect(files.get('s/other/op/listInvoices.html')).toContain(
       `<link rel="describedby" href="${SITE}llms.txt">`,
     )
@@ -261,8 +219,6 @@ describe('bake', () => {
     expect(warnings).toHaveLength(2)
     expect(files.has('page/gone.md')).toBe(false)
     expect(files.has('page/hosted.md')).toBe(false)
-    // Nor is either of them listed anywhere: an entry pointing at a file nobody
-    // wrote is worse than one entry fewer.
     expect(files.get('llms.txt')).not.toContain('page/gone')
     expect(files.get('sitemap.xml')).not.toContain('page/hosted')
   })
@@ -277,8 +233,6 @@ describe('bake', () => {
   it('writes the tree to disk from the command line', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'apiglow-bake-'))
     const config = join(dir, 'apidoc.config.json')
-    // A declaration the CLI resolves against the config file's own directory,
-    // which is what lets a bake run before anything is deployed.
     const schema = relative(dir, fileURLToPath(new URL('tests/e2e/fixtures/e2e-api.json', BASE)))
     await writeFile(config, JSON.stringify({ openapi: { url: schema } }), 'utf8')
     const out = join(dir, 'public')
@@ -319,7 +273,6 @@ describe('bake', () => {
 
     const { stdout } = await cli(['bake', '--config', config, '--site-url', SITE, '--out', out])
 
-    // The overlay renamed one operation and removed the other.
     expect(await readFile(join(out, 'op', 'listThings.md'), 'utf8')).toContain('List widgets')
     await expect(readFile(join(out, 'op', 'deleteThing.md'), 'utf8')).rejects.toThrow(/ENOENT/)
     expect(stdout).toMatch(

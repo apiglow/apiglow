@@ -1,8 +1,6 @@
 import { t } from '../i18n/index.js'
 import { platformLimits } from '../openapi/auth.js'
 
-// Auth type labels — static map (rule 2), i18n keys resolved here.
-// Shared between the central doc and the Credentials cartouche of the try-it panel.
 const AUTH_TYPE_LABEL = {
   'http:bearer': 'auth.type.bearer',
   'http:basic': 'auth.type.basic',
@@ -12,9 +10,6 @@ const AUTH_TYPE_LABEL = {
   mutualTLS: 'auth.type.mutualTLS',
 }
 
-// OAuth2 flows (3.2 adds deviceAuthorization) — same static map,
-// shared between the selector of the "Get a token" block and the auth panel of
-// the home page. An unknown key is displayed as-is.
 const FLOW_LABEL = {
   authorizationCode: 'oauth.flow.authorizationCode',
   clientCredentials: 'oauth.flow.clientCredentials',
@@ -23,14 +18,11 @@ const FLOW_LABEL = {
   deviceAuthorization: 'oauth.flow.deviceAuthorization',
 }
 
-// Browser limit (cf. platformLimits) → the sentence that states it. A T3
-// construct is rendered and says so; silence would read as a bug.
 const LIMIT_NOTE = {
   mutualTLS: 'auth.mutualTlsNote',
   deviceAuthorization: 'auth.deviceFlowNote',
 }
 
-// Nature of a credential field (cf. credentialFields) → label.
 const CREDENTIAL_LABEL = {
   token: 'auth.field.token',
   apiKey: 'auth.field.apiKey',

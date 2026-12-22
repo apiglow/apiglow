@@ -1,15 +1,6 @@
 import { listOf } from '../../openapi/model.js'
-// A `discriminator.mapping` key whose target names nothing this document can
-// dispatch to. The key still travels on the wire, so the app keeps it and
-// displays it as written — it just has no schema to point at, which makes the
-// polymorphism undocumented rather than broken. Hence `info`: an external URI
-// is a legitimate target we cannot follow, and a typo looks exactly the same
-// from here.
-//
-// Resolution mirrors `buildDiscriminator` in `src/openapi/model.js` exactly —
-// a target it resolves must never be flagged here. After dereference the
-// mapping values are still strings, matched against the component name each
-// candidate object was registered under.
+// Must resolve targets like `buildDiscriminator` (src/openapi/model.js): one it resolves must
+// never be flagged here.
 
 import { escapePointerToken, unescapePointerToken } from '../../scenarios/pointer.js'
 
@@ -22,8 +13,6 @@ export const discriminatorMapping = {
       ([, schema]) => schema && typeof schema === 'object',
     )
     const names = new Map(schemas.map(([name, schema]) => [schema, name]))
-    // Parent-side idiom: the subtypes point back at the parent through `allOf`,
-    // so a mapping on a schema with no variant list addresses those.
     const children = new Map()
     for (const [name, schema] of schemas) {
       for (const part of listOf(schema.allOf)) {
@@ -52,8 +41,6 @@ export const discriminatorMapping = {
   },
 }
 
-// Last pointer segment, unescaped (RFC 6901) — `Pet` and
-// `#/components/schemas/Pet` name the same thing.
 function targetName(target) {
   if (typeof target !== 'string' || !target) return null
   return unescapePointerToken(target.split('/').pop())

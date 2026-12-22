@@ -4,18 +4,6 @@ import { el, text } from './dom.js'
 import { markdownBlock } from './markdown.js'
 import { methodBadgeClass } from './method-colors.js'
 
-// Scenarios pinned on the home page (`pinned: true` in the config, docs/scenarios.md
-// §3): an authentication flow has more value close at hand than buried in
-// the nav. Reserved for the config — the home page belongs to the API's editor, not
-// to scenarios the reader has hacked together.
-//
-// The card exists as soon as the config declares a pinned entry, and fills in
-// when the loader has resolved it: an entry can declare several scenarios (an
-// Arazzo document, one per workflow), so even how many boxes to draw is not
-// known from the config alone.
-
-// Beyond that, the card no longer lists steps one by one: the home page isn't the
-// scenario view.
 const MAX_STEP_CHIPS = 6
 
 export function pinnedScenariosCard(entries, { ops = new Map(), resolved } = {}) {
@@ -60,8 +48,6 @@ function scenarioCard(record, ops) {
     detail,
   )
   box.dataset.pinnedCard = record.id
-  // File unreachable or unreadable: the box stays, with its link — it's the
-  // scenario view that will explain it.
   const scenario = record.scenario
   if (!scenario) return box
 

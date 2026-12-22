@@ -1,23 +1,6 @@
 import { placeOf, sentByTheApi } from '../locate.js'
 import { serverDefaultUrl } from '../security.js'
 
-// A server URL left at the documentation placeholder: a host RFC 2606 reserves
-// for examples — `example.com`, `example.net`, `example.org` and their
-// subdomains, any name under the `.example` or `.invalid` top-level domains.
-// No API answers there. The try-it sends to the operation's own server, else
-// to the environment the reader seeded from a root server, else to the first
-// root server: from this one, every request goes to a host that is not the
-// API, and the reader learns it from a network error.
-//
-// The URL is read as this documentation sends to it (`serverDefaultUrl`):
-// variables at their defaults, a relative URL resolved against the document's
-// own URI (3.2 `$self`, else where the document was read from) — with no
-// http(s) base, a file the CLI reads off the disk, it gives no verdict.
-// `.test` and `localhost` are not placeholders: RFC 6761 sets them aside for
-// testing and local servers, which a document may legitimately point at.
-// Every Server the client calls: root, Path Item, Operation; not a Link's
-// `server`, nor one inside a webhook or a callback (the API calls those).
-// Plain http is `server-https`'s; an undeclared variable, `server-variables`'.
 export const serverPlaceholder = {
   id: 'server-placeholder',
   category: 'readiness',

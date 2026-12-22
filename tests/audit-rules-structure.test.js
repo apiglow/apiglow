@@ -6,9 +6,6 @@ import { requiredFieldMissing } from '../src/audit/rules/required-field-missing.
 import { unknownField } from '../src/audit/rules/unknown-field.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The structural rules of docs/audit.md §4.1: what the specification says an
-// object holds, read from the field table of src/audit/openapi-objects.js.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
 describe('walkObjects', () => {
@@ -122,7 +119,6 @@ describe('walkObjects', () => {
         'Schema /components/schemas/Named/properties/name',
       ]),
     )
-    // 3.0 ignores a `$ref`'s siblings: a Reference only.
     expect(
       typedPaths(walkObjects(source, source, 0)).filter((entry) => entry.includes('/Named')),
     ).toEqual(['Reference<Schema> /components/schemas/Named'])
@@ -245,7 +241,6 @@ describe('required-field-missing', () => {
     const responses = { 200: { headers: {} }, 201: { content: { 'text/plain': {} } } }
     const result = run(requiredFieldMissing, doc({ paths: { '/a': { get: { responses } } } }))
     expect(result.findings.map((f) => f.dataPath)).toEqual(['/paths/~1a/get/responses/201'])
-    // 3.2 made it optional.
     const later = run(
       requiredFieldMissing,
       doc({ openapi: '3.2.0', paths: { '/a': { get: { responses } } } }),

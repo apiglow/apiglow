@@ -2,27 +2,6 @@ import { isAlias, isMap, isScalar, isSeq } from 'yaml'
 import { readDocument } from '../openapi/read-document.js'
 import { escapePointerToken, pointerFrom, unescapePointerToken } from '../scenarios/pointer.js'
 
-// Where a finding sits in the file its author edits (docs/audit.md §8.1): a
-// line and a column, what a terminal, an editor and every CI surface that
-// annotates a diff need. The engine works on JSON pointers into the parsed
-// document; this module maps them back to the text. CLI-only — the page links
-// to the rendered operation instead, and never imports it.
-//
-// The text is read once, by the reader the loader falls back to
-// (`read-document.js`): what a finding is placed against is what was audited,
-// broken files included. JSON — every large generated description — is placed
-// by a scan of its own, an order of magnitude faster than walking a YAML parse
-// of it; YAML by the source ranges the `yaml` document keeps. Either index is
-// built on its first use.
-
-// text → { document, find(pointer) → { offset, exact }, locate(pointer) →
-// { line, column } }. The offset is the key's (or a sequence item's), which is
-// where an editor puts a cursor for "this field" — on a quoted key its quote,
-// on an alias its star. A pointer to a node the text does not hold — a missing
-// field, a node an overlay added — resolves to its deepest existing ancestor,
-// `exact: false`. Only the first document of a stream is the description.
-// Offsets count from after a byte order mark, which no editor shows as a
-// column.
 export function sourceIndex(text) {
   const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
   const read = readDocument(body)
@@ -46,16 +25,13 @@ export function sourceIndex(text) {
 
 function yamlOffsets(doc) {
   const offsets = new Map([['', 0]])
-  // An explicit stack: the text's nesting is the author's, not ours to bound.
+  // Explicit stack, not recursion: the file's nesting depth is unbounded.
   const pending = [[doc.contents, '']]
   while (pending.length) {
     const [node, pointer] = pending.pop()
-    // An alias stands for a node written elsewhere: nothing below it is here.
     if (!node || isAlias(node)) continue
     if (isMap(node)) {
       for (const { key, value } of node.items) {
-        // A complex (non-scalar) key gets no pointer: JSON pointers cannot
-        // name it, and neither can the value it keys.
         if (!isScalar(key)) continue
         const at = `${pointer}/${escapePointerToken(key.value === null ? '' : String(key.value))}`
         offsets.set(at, key.range[0])
@@ -72,9 +48,8 @@ function yamlOffsets(doc) {
   return offsets
 }
 
-// A text `JSON.parse` accepted: one pass over its tokens, each key's offset
-// under its pointer, each array item's at its first character. A repeated key
-// keeps its last offset, as `JSON.parse` keeps its last value.
+// Scans the text instead of reusing the YAML parser, an order of magnitude slower on a large JSON
+// file.
 function jsonOffsets(text) {
   const offsets = new Map([['', 0]])
   const stack = []
@@ -94,8 +69,6 @@ function jsonOffsets(text) {
       if (c === 34) return
     }
   }
-  // After a value: past the comma to the next member, or past the end of
-  // every container the value closes.
   const close = () => {
     for (;;) {
       skipSpace()
@@ -106,7 +79,6 @@ function jsonOffsets(text) {
       stack.pop()
     }
   }
-  // The value starting at `i`, whose pointer is `pointer`.
   const value = (pointer) => {
     skipSpace()
     const c = text[i]
@@ -140,7 +112,7 @@ function jsonOffsets(text) {
     skipString()
     const key = JSON.parse(text.slice(start, i))
     skipSpace()
-    i += 1 // the colon
+    i += 1
     const at = `${top.pointer}/${escapePointerToken(key)}`
     offsets.set(at, start)
     value(at)
@@ -148,7 +120,6 @@ function jsonOffsets(text) {
   return offsets
 }
 
-// offset → { line, column }, both 1-based, as editors and CI annotations count.
 function lineIndex(text) {
   const starts = [0]
   for (let i = 0; i < text.length; i += 1) if (text.charCodeAt(i) === 10) starts.push(i + 1)
@@ -164,13 +135,6 @@ function lineIndex(text) {
   }
 }
 
-// A finding's pointer is into the DEREFERENCED document; the text holds the
-// `$ref`s. Walks the pointer through the parsed source, following a `$ref`
-// wherever the next segment is not written beside it → { file, pointer, refs }:
-// `file` is the `$ref`'s file part when the walk left the document (relative
-// to the file that held the `$ref`), `refs` the `$ref` sites crossed, as
-// { file, pointer }. The walk stops at the deepest node that exists, and is
-// bounded against `$ref` loops.
 export function sourcePointer(dataPath, { document, loadDocument }) {
   const segments = dataPath.split('/').slice(1).map(unescapePointerToken)
   let file = null
@@ -190,7 +154,6 @@ export function sourcePointer(dataPath, { document, loadDocument }) {
     if (!ref || jumps >= MAX_JUMPS) break
     jumps += 1
     const [target, encoded = ''] = ref.split('#')
-    // A `$ref` fragment is a URI fragment: `{` and `}` may come percent-encoded.
     const fragment = safeDecode(encoded)
     const loaded = target ? loadDocument(target, file) : { file, document: root }
     const targetAt = fragment.split('/').slice(1).map(unescapePointerToken)
@@ -198,8 +161,6 @@ export function sourcePointer(dataPath, { document, loadDocument }) {
       (current, key) => (current && typeof current === 'object' ? current[key] : undefined),
       loaded?.document,
     )
-    // A `$ref` that leads nowhere this walk can read keeps the finding on the
-    // `$ref` itself — the line the author has to look at.
     if (targetNode === undefined) break
     refs.push({ file, pointer: pointerFrom(at) })
     file = loaded.file

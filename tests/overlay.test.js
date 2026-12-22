@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { loadInlineApiModel } from '../src/openapi/loader.js'
 import { applyOverlay, applyOverlays } from '../src/openapi/overlay.js'
 
-// OpenAPI Overlay 1.1 (docs/openapi-coverage.md §4.7): the merge rules, the
-// three action kinds, RFC 9535 targets, and what an overlay that does nothing
-// has to say about it.
-
 const DOC = () => ({
   openapi: '3.1.0',
   info: { title: 'Pets', version: '1.0.0' },
@@ -128,7 +124,6 @@ describe('applyOverlay — copy', () => {
     ])
     expect(warnings).toEqual([])
     expect(actions).toBe(1)
-    // Merged, not replaced: the target keeps what the source does not carry.
     expect(document.paths['/pets'].get.operationId).toBe('createPet')
     expect(document.paths['/pets'].get.summary).toBe('Create a pet')
     expect(document.paths['/pets'].get.parameters).toHaveLength(2)
@@ -167,8 +162,6 @@ describe('applyOverlay — copy', () => {
     expect(result.document.info.name).toBeUndefined()
   })
 
-  // Its own code, not the target's: a reader looking at the diagnostics has to
-  // be able to tell the two ends of one action apart.
   it('names an unsupported copy expression as a copy problem', () => {
     const result = apply([{ target: '$.info', copy: '$.tags[?(@.name =~ /pets/)]' }])
     expect(result.warnings).toEqual([
@@ -261,8 +254,6 @@ describe('applyOverlay — target expressions', () => {
   })
 })
 
-// What 1.1 made a MUST and the hand-written subset never parsed: everything
-// below returned `overlay-target-unsupported` before the engine landed.
 describe('applyOverlay — RFC 9535 beyond the old subset', () => {
   const wideDoc = () => {
     const doc = DOC()
@@ -275,8 +266,6 @@ describe('applyOverlay — RFC 9535 beyond the old subset', () => {
     return doc
   }
 
-  // The tags the target selected, by name: every case below is "which of the
-  // four did this expression reach?".
   const marked = (target, doc = wideDoc()) =>
     apply([{ target, update: { hit: true } }], doc)
       .document.tags.filter((tag) => tag.hit)
@@ -333,7 +322,7 @@ describe('applyOverlay — RFC 9535 beyond the old subset', () => {
   })
 
   it('stays bounded on a pathological descent and says it was cut short', () => {
-    // 6000 nodes against MAX_MATCHES = 5000: the cap is the point, not the shape.
+    // Must exceed MAX_MATCHES (5000).
     const doc = DOC()
     doc.tags = Array.from({ length: 6000 }, (_, i) => ({ name: `tag-${i}` }))
     const result = apply([{ target: '$..name', update: 'flattened' }], doc)
@@ -365,9 +354,6 @@ describe('applyOverlay — document handling', () => {
     }
   })
 
-  // Only the overlays that say *why* they exist: a title alone adds nothing to
-  // the "N overlays applied" line the panel already shows, so it is not
-  // carried on its own.
   it('carries the identity of an overlay that describes itself, and only that one', () => {
     const result = applyOverlays(DOC(), [
       {
@@ -441,7 +427,6 @@ describe('loading with overlays', () => {
     const listed = loaded.model.operations.find((op) => op.id === 'listPets')
     expect(listed.summary).toBe('Every pet')
     expect(loaded.model.operations.map((op) => op.id)).not.toContain('createPet')
-    // The audit reads the source: it has to score the document the app renders.
     expect(loaded.source.paths['/pets'].post).toBeUndefined()
     expect(loaded.overlays).toEqual({ count: 1, actions: 2, warnings: [], infos: [], user: null })
   })

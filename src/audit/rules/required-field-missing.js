@@ -1,20 +1,6 @@
 import { placeOf } from '../locate.js'
 import { inVersion, isRequired, OBJECTS, objectLabel, PATTERNED } from '../openapi-objects.js'
 
-// A field the specification makes mandatory, absent: an Info without `version`,
-// a Parameter without `in`, a Server Variable without `default`, an apiKey
-// scheme without `name`. Validators reject the document; code generators
-// either stop or invent a value, and this documentation shows what it can.
-//
-// Left to the rules that already say more about the same gap: an OAuth flow's
-// URLs (`oauth-flow-urls`, which names what the try-it loses) and a Response
-// without a description when it has no content either (`response-substance`),
-// and a root `openapi` where a `swagger` field names another version
-// (`document-openapi`, which quotes it).
-// A field present with no value is `field-without-value`'s. One check per
-// missing field, none otherwise.
-
-// Required by the scheme's type rather than by the object.
 const BY_SCHEME_TYPE = {
   apiKey: ['name', 'in'],
   http: ['scheme'],
@@ -47,7 +33,6 @@ export const requiredFieldMissing = {
           if (!(key in node)) report(type, dataPath, key)
         }
       }
-      // 3.1 made `paths` optional, provided the document holds something.
       if (type === 'OpenAPI' && minor >= 1 && !node.paths && !node.components && !node.webhooks) {
         report(type, dataPath, 'paths')
       }

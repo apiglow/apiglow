@@ -1,6 +1,3 @@
-// The spec makes `required: true` mandatory on a path parameter. Normalization
-// forces it anyway, so the app behaves correctly — but any other consumer of
-// the schema (codegen, validators) is entitled to reject the document.
 export const pathParamRequired = {
   id: 'path-param-required',
   category: 'correctness',

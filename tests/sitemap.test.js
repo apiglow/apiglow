@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { bakedPath, bakedUrl, bakedUrls, fileSlug, siteRoot } from '../src/export/site-layout.js'
 import { toSitemap } from '../src/export/sitemap.js'
 
-// The bake's own map (docs/seo.md §4). Everything a crawler can reach is in
-// this file and nowhere else — the app's routes live in a fragment — so what
-// the generator omits is invisible to the whole strategy.
-
 const model = {
   operations: [
     { id: 'listPets', method: 'get', path: '/pets' },
@@ -27,23 +23,16 @@ describe('sitemap.xml', () => {
     expect(toSitemap([source], options)).toMatchSnapshot()
   })
 
-  // The `.md` mirrors are for agents and are reached through `llms.txt`; a
-  // crawler is given the indexable form only, or it indexes the same page
-  // twice and picks the wrong one to show.
   it('lists the HTML snapshots and not the Markdown mirrors', () => {
     expect(toSitemap([source], options)).not.toContain('.md<')
   })
 
-  // A webhook shares the `#/op/…` route with an operation, so it shares the
-  // directory too — one namespace in the app, one on disk.
   it('gives a webhook a page like any operation', () => {
     expect(toSitemap([source], options)).toContain(
       '<loc>https://docs.example.com/api/op/webhook-post-petadopted.html</loc>',
     )
   })
 
-  // One file for the whole site: a crawler is handed one address, and the
-  // spec segment is the route prefix the app itself builds.
   it('covers every spec of a multi-spec install, nested under its own prefix', () => {
     const xml = toSitemap(
       [
@@ -65,9 +54,6 @@ describe('sitemap.xml', () => {
 })
 
 describe('baked layout', () => {
-  // The tree is deposited next to the host page, which is where `llms.txt`
-  // already expects its siblings — the reader's current route is not part of
-  // the address.
   it('roots the tree at the host page directory', () => {
     expect(siteRoot('https://docs.example.com/api/index.html')).toBe(
       'https://docs.example.com/api/',
@@ -85,9 +71,6 @@ describe('baked layout', () => {
     expect(bakedPath({ kind: 'page', id: 'intro', specId: 'v2' }, 'md')).toBe('s/v2/page/intro.md')
   })
 
-  // `operationId` and a page `slug` are free-form: the OpenAPI specification
-  // constrains neither, and one holding a path separator would name a file
-  // outside the tree it belongs to.
   it('keeps a free-form id inside the tree, and apart from its neighbours', () => {
     expect(fileSlug('../../etc/passwd')).not.toContain('/')
     expect(fileSlug('../../etc/passwd')).not.toContain('..')

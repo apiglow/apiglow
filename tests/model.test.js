@@ -36,9 +36,7 @@ describe('3.0 normalization', () => {
 
   it('inherits path parameters and applies the operation override (name + in)', async () => {
     const model = await load('petstore-3.0.json')
-    // Overridden at the operation level: type goes from integer to string
     expect(paramOf(opById(model, 'getPet'), 'petId').schema.type).toBe('string')
-    // Inherited as-is from the path level
     const inherited = paramOf(opById(model, 'delete-pets-petid'), 'petId')
     expect(inherited.schema.type).toBe('integer')
     expect(inherited.required).toBe(true)
@@ -71,7 +69,6 @@ describe('3.0 normalization', () => {
       },
     })
     const tags = paramOf(opById(explicit, 'findPets'), 'tags')
-    // explode defaults to false as soon as the style isn't `form`.
     expect([tags.style, tags.explode]).toEqual(['pipeDelimited', false])
   })
 
@@ -125,11 +122,9 @@ describe('3.0 normalization', () => {
 
   it('retains the component name behind a dereferenced $ref', async () => {
     const model = await load('petstore-3.0.json')
-    // The body is the NewPet component, whose first allOf variant is Pet.
     const body = opById(model, 'post-pets').requestBody.contents[0].schema
     expect(body.schemaName).toBe('NewPet')
     expect(body.composite.variants[0].schemaName).toBe('Pet')
-    // An inline-declared schema has no component name.
     expect(paramOf(opById(model, 'listPets'), 'limit').schema.schemaName).toBeUndefined()
   })
 })
@@ -165,7 +160,6 @@ describe('webhooks & callbacks', () => {
     expect(operations[0].method).toBe('post')
     expect(operations[0].summary).toBe('Status update')
     expect(operations[0].requestBody.contents[0].schema.kind).toBe('object')
-    // An operation without callbacks does not have the key at all (prune).
     expect(opById(model, 'listPets').callbacks).toBeUndefined()
   })
 })
@@ -181,8 +175,6 @@ describe('3.2 normalization', () => {
   it('accepts the version and absorbs the query method and additionalOperations', async () => {
     const model = await load('petstore-3.2.json')
     expect(model.sourceVersion).toBe('3.2.0')
-    // Order: standard Path Item methods, `query` last, then free-form
-    // methods. `GET` redeclared in additionalOperations is ignored.
     expect(model.operations.map((o) => [o.method, o.id])).toEqual([
       ['get', 'listPets'],
       ['query', 'searchPets'],
@@ -192,7 +184,6 @@ describe('3.2 normalization', () => {
     ])
   })
 
-  // 3.2: the key is the method to send, case included.
   it('keeps a free-form method as written, for the wire', async () => {
     const model = await load('petstore-3.2.json')
     expect(opById(model, 'purgePets')).toMatchObject({ method: 'purge', verb: 'PURGE' })
@@ -214,7 +205,6 @@ describe('3.2 normalization', () => {
     const stream = opById(await load('petstore-3.2.json'), 'streamPets').responses[0].contents[0]
     expect(stream.mediaType).toBe('text/event-stream')
     expect(stream.itemSchema.properties.map((p) => p.name)).toEqual(['id', 'name'])
-    // No `schema` declared: the usual unconstrained node.
     expect(stream.schema).toEqual({ kind: 'any' })
   })
 
@@ -258,9 +248,6 @@ describe('3.2 normalization', () => {
   })
 })
 
-// The nav's sections come from here and nowhere else: what the model calls a
-// group is a section, `parent` is the nesting, and a tag the spec forbids
-// (unknown parent, cycle) has to come back to the root rather than disappear.
 describe('tag sections', () => {
   const sections = (tags, opTags) =>
     buildModel({
@@ -399,7 +386,6 @@ describe('JSON Schema 2020-12 keywords', () => {
     const raw = { if: { type: 'string' }, then: { maxLength: 4 } }
     const node = normalizeSchema(raw)
     expect(node.kind).toBe('any')
-    // Absent branches are omitted rather than carried as undefined.
     expect('else' in node.conditional).toBe(false)
   })
 
@@ -440,8 +426,6 @@ describe('JSON Schema 2020-12 keywords', () => {
   it('names a $defs schema, like a components.schemas one', async () => {
     const schema = await payment()
     expect(propOf(schema, 'currency').schemaName).toBe('Currency')
-    // Referenced twice, normalized once: the memo preserves the sharing, so
-    // both places display the same name.
     expect(propOf(schema, 'refundCurrency')).toBe(propOf(schema, 'currency'))
   })
 
@@ -471,12 +455,9 @@ describe('discriminator', () => {
     const pet = await bodyOf('createPet')
     expect(pet.discriminator.propertyName).toBe('petType')
     expect(pet.discriminator.mapping).toEqual([
-      // Pointer form and short name resolve identically.
       { key: 'cat', schemaName: 'Cat', variantIndex: 0 },
       { key: 'dog', schemaName: 'Dog', variantIndex: 1, default: true },
-      // External target: the key is kept, it just points at no variant.
       { key: 'bird', schemaName: 'Bird', variantIndex: null },
-      // Never mapped explicitly: addressed by its own schema name (spec).
       { key: 'Lizard', schemaName: 'Lizard', variantIndex: 2 },
     ])
     expect(pet.discriminator.defaultIndex).toBe(1)
@@ -493,7 +474,6 @@ describe('discriminator', () => {
 
   it('finds the subtypes of the parent-side allOf idiom by reverse index', async () => {
     const animal = await bodyOf('createAnimal')
-    // No variant list to index into: the keys name the subtypes, nothing more.
     expect(animal.kind).toBe('object')
     expect(animal.discriminator).toEqual({
       propertyName: 'species',
@@ -508,7 +488,6 @@ describe('discriminator', () => {
     expect(normalizeSchema({ oneOf: [{ type: 'string' }], discriminator: {} }).discriminator).toBe(
       undefined,
     )
-    // Inline variants carry no component name: no implicit key exists.
     expect(
       normalizeSchema({ oneOf: [{ type: 'object' }], discriminator: { propertyName: 'k' } })
         .discriminator,
@@ -547,7 +526,6 @@ describe('document metadata', () => {
         url: 'https://metadata.example.com/support',
         email: 'api@metadata.example.com',
       },
-      // The declared `url` is gone: newest-wins, and the two are exclusive.
       license: { name: 'Apache 2.0', identifier: 'Apache-2.0' },
     })
   })
@@ -577,9 +555,6 @@ describe('document metadata', () => {
     )
   })
 
-  // OpenAPI 3.1+: a relative URL resolves against the referring document's
-  // URI — its `$self` when it declares one, else where it was read from —
-  // never against the page that happens to show it.
   it('resolves a relative externalValue against the document, not the page', () => {
     const doc = (extra = {}) => ({
       openapi: '3.1.0',
@@ -619,14 +594,12 @@ describe('document metadata', () => {
       documentUrl: 'https://api.example.com/specs/openapi.json',
     })
     expect(examplesOf(self).near).toBe('https://mirror.example.com/v2/examples/pets.json')
-    // Read off the disk (the CLI): no web address to resolve against.
     const onDisk = buildModel(doc(), { documentUrl: 'file:///srv/specs/openapi.json' })
     expect(examplesOf(onDisk).near).toBe('examples/pets.json')
   })
 
   it('drops a non-http(s) externalDocs url rather than rendering it', async () => {
     const model = await metadata()
-    // The tag survives; only the link it could not be trusted with is gone.
     expect(model.tags.find((tag) => tag.name === 'hidden-docs').externalDocs).toBe(undefined)
   })
 
@@ -638,7 +611,6 @@ describe('document metadata', () => {
       targetId: 'getPet',
       parameters: [
         { name: 'petId', expression: '$response.body#/id' },
-        // A constant is as legal as an expression: rendered the same way.
         { name: 'verbose', expression: 'true' },
       ],
       requestBody: '$response.body',
@@ -647,8 +619,6 @@ describe('document metadata', () => {
   })
 
   it('resolves a same-document operationRef, escapes and percent-encoding included', async () => {
-    // The target has no operationId: the fallback route id is what a link
-    // must land on.
     expect((await linkNamed('DeleteByRef')).targetId).toBe('delete-pets-petid')
     expect((await linkNamed('EncodedRef')).targetId).toBe('getPet')
   })
@@ -657,7 +627,6 @@ describe('document metadata', () => {
     for (const name of ['ExternalRef', 'Missing', 'MissingRef', 'Untargeted']) {
       expect((await linkNamed(name)).targetId).toBe(null)
     }
-    // What the document declared is kept either way — it is all we know.
     expect((await linkNamed('Missing')).operationId).toBe('noSuchOperation')
   })
 
@@ -679,7 +648,6 @@ describe('cycles', () => {
     const model = await load('circular.json')
     const category = opById(model, 'listCategories').responses[0].contents[0].schema
     expect(category.circular).toBe(true)
-    // The normalized graph reproduces the circularity: same object identity
     expect(category.properties.find((p) => p.name === 'parent').schema).toBe(category)
     expect(category.properties.find((p) => p.name === 'children').schema.items).toBe(category)
   })
@@ -723,7 +691,6 @@ describe('schema micro-cases', () => {
   it('keeps a union a composite when a branch says more than its constant', () => {
     expect(normalizeSchema({ anyOf: [{ const: 'a' }, { type: 'string' }] }).kind).toBe('composite')
     expect(normalizeSchema({ oneOf: [{ const: 'a', minLength: 1 }] }).kind).toBe('composite')
-    // One value twice: a `oneOf` it can never satisfy, not an enum.
     expect(normalizeSchema({ oneOf: [{ const: 'a' }, { const: 'a' }] }).kind).toBe('composite')
   })
 
@@ -776,7 +743,6 @@ describe('schema micro-cases', () => {
     })
     expect(node.enum).toBeUndefined()
     expect(node.type).toBe('string')
-    // With no declared type, inference must not crash on the string enum.
     expect(normalizeSchema({ enum: 'App\\Enum\\Nature' }).type).toBeUndefined()
   })
 
@@ -797,8 +763,6 @@ describe('document validation', () => {
     }
   }
 
-  // Swagger 2.0 is read by conversion (`tests/swagger2.test.js`); what stays
-  // unsupported is a Swagger version there is no conversion table for.
   it('rejects a Swagger version older than 2.0 as unsupported', () => {
     expect(codeOf({ swagger: '1.2', info: {}, paths: {} })).toBe('unsupported-version')
   })
@@ -845,8 +809,6 @@ describe('path and operation servers', () => {
     expect(bGet.servers ?? null).toBeNull()
   })
 
-  // OpenAPI 3.1+: a relative server is relative to the document, not to the
-  // page showing it — at every level the client calls, and on a Link's server.
   const relative = {
     openapi: '3.1.0',
     info: { title: 't', version: '1' },
@@ -879,7 +841,6 @@ describe('path and operation servers', () => {
     })
     const [aGet, bGet] = model.operations
     expect(model.linkBase).toBe('https://api.example.com/specs/openapi.json')
-    // The URL stays the template as written; the base travels beside it.
     expect(model.servers[0].url).toBe('/root/{v}')
     expect(serverUrl(model.servers[0])).toBe('https://api.example.com/root/v1')
     expect(serverTemplate(model.servers[0])).toBe('https://api.example.com/root/{{v}}')
@@ -944,7 +905,6 @@ describe('OAuth and OpenID Connect URLs', () => {
       refreshUrl: 'https://auth.example.com/refresh',
     })
     expect(oauth.flows[1].deviceAuthorizationUrl).toBe('https://api.example.com/oauth/device')
-    // Navigated to or fetched: a script URL is no URL to send a reader to.
     expect(oauth.flows[1].tokenUrl).toBeUndefined()
     expect(scheme(model, 'oidc').openIdConnectUrl).toBe(
       'https://api.example.com/.well-known/openid-configuration',

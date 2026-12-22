@@ -9,8 +9,6 @@ import { auditContext, doc, okResponse } from './audit-context.js'
 
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// Same document, only the declared version changes: that is the whole point of
-// these two rules (docs/audit.md §4.6).
 const withSchema = (openapi, schema) =>
   doc({
     openapi,
@@ -57,7 +55,6 @@ describe('version-legacy', () => {
     expect(rewrite({ type: 'number', maximum: 9, exclusiveMaximum: false })).toEqual(['maximum: 9'])
   })
 
-  // What only restates the default said nothing in 3.0 either.
   it('does not check a spelling that only restates the default', () => {
     const result = run(
       versionLegacy,
@@ -105,8 +102,6 @@ describe('version-legacy', () => {
     expect(result.checks).toBe(0)
   })
 
-  // The XML booleans survived 3.1 untouched: `since` travels per construct,
-  // which is why the same document passes at 3.1 and fails at 3.2.
   it('flags the XML booleans only from 3.2 on', () => {
     const xmlDoc = (openapi) =>
       withSchema(openapi, {
@@ -176,7 +171,6 @@ describe('version-construct', () => {
 
   it('flags each construct the declared version does not have', () => {
     const result = run(versionConstruct, modern('3.0.3'))
-    // Object fields in document order, then schema keywords.
     expect(result.findings.map((finding) => finding.params.construct)).toEqual([
       '$self',
       'webhooks',
@@ -214,8 +208,6 @@ describe('version-construct', () => {
     expect(result.findings.every((finding) => finding.params.since === '3.2')).toBe(true)
   })
 
-  // 3.0's Schema Object is a draft-04 subset: everything 2020-12 added is ahead
-  // of it, and the app reads it all regardless.
   const keywords = (openapi) =>
     doc({
       openapi,
@@ -251,7 +243,6 @@ describe('version-construct', () => {
             $dynamicRef: '#node',
             $vocabulary: { 'https://json-schema.org/draft/2020-12/vocab/core': true },
             $comment: 'Shared by every pet endpoint.',
-            // A draft-07 spelling: no OpenAPI version's, so nothing ahead of 3.0.
             definitions: { Legacy: { type: 'string' } },
           },
         },
@@ -288,7 +279,6 @@ describe('version-construct', () => {
       'contentMediaType',
       'contentSchema',
     ])
-    // `not` sits alongside allOf/oneOf/anyOf in 3.0: flagging it would be wrong.
     expect(result.findings.some((finding) => finding.params.construct === 'not')).toBe(false)
   })
 
@@ -320,7 +310,6 @@ describe('version-construct', () => {
     expect(run(versionConstruct, mediaRef('3.2.0'))).toMatchObject({ checks: 1, findings: [] })
   })
 
-  // The discriminator object is 3.0; only 3.2 added a fallback target.
   const defaultMapping = (openapi) =>
     doc({
       openapi,
@@ -348,8 +337,6 @@ describe('version-construct', () => {
     expect(run(versionConstruct, defaultMapping('3.2.0')).findings).toEqual([])
   })
 
-  // The `info` block gained a `summary` in 3.1, and the licence an SPDX
-  // `identifier` — everything else it holds has been there since 3.0.
   const richInfo = (openapi) =>
     doc({
       openapi,
@@ -377,8 +364,6 @@ describe('version-construct', () => {
   })
 })
 
-// Correctness category, but the same family: what the document says about its
-// own schemas versus what this app does with them.
 describe('schema-dialect', () => {
   it('checks nothing when the document declares no dialect', () => {
     expect(run(schemaDialect, doc({})).checks).toBe(0)
@@ -411,9 +396,6 @@ describe('schema-dialect', () => {
   })
 })
 
-// The one rule whose input is a marker no hand-written document carries: the
-// fixtures are the real Swagger 2.0 petstore run through the converter, and a
-// 3.0 document nobody converted.
 describe('conversion-approximation', () => {
   const fixture = (name) =>
     JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))

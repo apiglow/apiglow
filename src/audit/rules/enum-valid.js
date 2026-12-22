@@ -1,18 +1,6 @@
 import { pointer } from '../pointer.js'
 import { checkValueType, describeValue, isObject } from '../value-check.js'
 
-// An `enum` that cannot do its job: not a list, an empty list (no value is ever
-// valid), an entry the schema's own `type` rejects (`enum: ["1", "2"]` on an
-// integer — a value nobody can send), or the same entry twice. Validators
-// reject the instance or the schema; code generators emit an enum constant
-// that can never occur, or two constants of one name — a compile error in
-// Java, C# or Kotlin. This documentation lists every entry as written, so the
-// reader is offered values the API refuses.
-//
-// One check per unusable entry (one for the whole enum when it is no list or
-// an empty one), none otherwise. A `null` entry the schema forbids is reported
-// here too; a schema that allows null while its enum lacks it is
-// `nullable-enum-null`'s.
 export const enumValid = {
   id: 'enum-valid',
   category: 'correctness',
@@ -44,10 +32,6 @@ export const enumValid = {
   },
 }
 
-// One string per JSON value, keys in a fixed order: `{a: 1, b: 2}` and
-// `{b: 2, a: 1}` are the same entry. A set of these finds duplicates in one
-// pass, where comparing entries pairwise would not keep up with enums of
-// thousands. → null for a value that loops back (a YAML alias): no verdict.
 function canonical(value) {
   try {
     return JSON.stringify(value, (_, member) =>

@@ -1,6 +1,3 @@
-// Webhooks & callbacks (competitive analysis, prio 1 item 4): dedicated section
-// in the nav, read-only doc, simulator that delivers the example payload
-// to a receiver URL, Callbacks section on the operation page.
 import { test, expect } from '@playwright/test'
 import {
   API_BASE,
@@ -21,10 +18,8 @@ test('nav shows a Webhooks section; the webhook doc is read-only', async ({ page
   expect(new URL(page.url()).hash).toBe('#/op/webhook-post-petadopted')
   await expect(page.locator('main h1')).toHaveText('Pet adopted')
   await expect(page.locator('main .badge').filter({ hasText: 'Webhook' }).first()).toBeVisible()
-  // Read-only: no try-it input fields in the central doc.
   await expect(page.locator('#params .api-param-row')).toContainText('X-Webhook-Signature')
   await expect(page.locator('#params input')).toHaveCount(0)
-  // The right-hand panel is the simulator, not the try-it.
   await openTryItIfMobile(page)
   await expect(page.locator('api-webhook-simulator')).toBeVisible()
   await expect(page.locator('api-try-it-panel')).toBeHidden()
@@ -42,15 +37,11 @@ test('the simulator delivers the example payload to the receiver URL', async ({ 
   expect(calls[0].url).toBe(`${API_BASE}/hooks/receiver`)
   expect(JSON.parse(calls[0].body)).toEqual({ petId: 1, adopterEmail: 'jane@example.com' })
   expect(calls[0].headers['content-type']).toBe('application/json')
-  // Signature header declared by the webhook, pre-filled with its example.
   expect(calls[0].headers['x-webhook-signature']).toBe('sha256=abc')
 })
 
-// Third-party receiver (webhook.site, a bare tunnel, a server-to-server
-// handler). A genuine CORS rejection cannot be staged here: Chromium skips the
-// CORS check — preflight included — for a response served by route
-// interception. What the simulator keys off is the same either way, a fetch
-// that rejects, so the blocked case is staged as an aborted request.
+// A CORS block is staged as an abort: Playwright adds CORS headers to a fulfilled response that
+// has none.
 const RECEIVER = 'https://receiver.e2e.test/hooks/in'
 
 async function mockReceiver(page, { abort = false } = {}) {
@@ -82,26 +73,21 @@ test('fire-and-forget delivers the event, minus the headers the browser drops', 
   const sim = page.locator('api-webhook-simulator')
   await sim.locator('input[type="url"]').fill(RECEIVER)
   await sim.locator('input[data-fire-and-forget]').check()
-  // Named before the send, not discovered after it.
   await expect(sim).toContainText(
     'Headers the browser drops in this mode: Content-Type, X-Webhook-Signature',
   )
 
   await sim.locator('button', { hasText: 'Send event' }).click()
   await expect(sim).toContainText('the receiver answered')
-  // Opaque response: no status, no body, so neither may be displayed.
   await expect(sim.locator('.api-code-panel')).toHaveCount(0)
 
   const delivered = calls.filter((c) => c.method === 'POST')
   expect(delivered).toHaveLength(1)
   expect(JSON.parse(delivered[0].body)).toEqual({ petId: 1, adopterEmail: 'jane@example.com' })
-  // The trade the mode makes, on the wire: the signature is gone and the JSON
-  // payload travels as text/plain.
   expect(delivered[0].headers['x-webhook-signature']).toBeUndefined()
   expect(delivered[0].headers['content-type']).toMatch(/^text\/plain/)
 })
 
-// The hint is worth nothing if it names a toggle that has already been used.
 test('the fire-and-forget hint disappears once the mode is on', async ({ page }) => {
   await mockReceiver(page, { abort: true })
   await gotoApp(page, '#/op/webhook-post-petadopted')
@@ -113,8 +99,6 @@ test('the fire-and-forget hint disappears once the mode is on', async ({ page })
   await expect(sim).not.toContainText('may simply not allow this origin')
 })
 
-// `fetch` rejects a no-cors PUT outright: the mode is absent rather than
-// offered and then failing, and the failure hint must not name it either.
 test('a webhook whose method no-cors forbids gets no fire-and-forget toggle', async ({ page }) => {
   await mockReceiver(page, { abort: true })
   await gotoApp(page, '#/op/webhook-put-petsynced')
@@ -155,9 +139,6 @@ test('webhooks are searchable from the palette', async ({ page }) => {
   await expect(page.locator('main h1')).toHaveText('Pet adopted')
 })
 
-// Rule 11 binds every send path, the simulator included: it has no auth to
-// inject, but it does resolve the selected environment's variables, and an
-// unresolved one blocks the send instead of putting the literal on the wire.
 test('an unresolved {{var}} blocks the simulator, a defined one is substituted', async ({
   page,
 }) => {
@@ -170,8 +151,6 @@ test('an unresolved {{var}} blocks the simulator, a defined one is substituted',
   await expect(sim.getByRole('alert')).toContainText('Missing variables: unknownHook')
   expect(calls).toHaveLength(0)
 
-  // Same for a header, where nothing in the URL would have hinted at it. The
-  // signature row is the webhook's own declared header, not the content type.
   expect(await sim.locator('input[aria-label="Header name"]').nth(1).inputValue()).toBe(
     'X-Webhook-Signature',
   )
@@ -182,7 +161,6 @@ test('an unresolved {{var}} blocks the simulator, a defined one is substituted',
   await expect(sim.getByRole('alert')).toContainText('Missing variables: missingSecret')
   expect(calls).toHaveLength(0)
 
-  // A variable the environment defines resolves, in the URL and in the header.
   await sim.locator('input[type="url"]').fill(`${API_BASE}/hooks/{{token}}`)
   await signature.fill('sig-{{token}}')
   await sim.locator('button', { hasText: 'Send event' }).click()

@@ -3,14 +3,6 @@ import { MASK } from '../export/redact.js'
 import { modalDismiss, openModal, scrollBlock } from './a11y.js'
 import { el, text } from './dom.js'
 
-// Preview of an environment setup link (docs/env-setup-link.md §4.3).
-// A URL is not a mandate: this shows exactly what would be written, and
-// nothing is written until Apply.
-//
-// The component renders a `planSetup` result and nothing else — it computes no
-// diff of its own, so the preview cannot promise what the write does not do.
-
-// Static maps (rule 2): a `badge-${action}` would be purged by the JIT.
 const ACTION_BADGE = {
   add: 'badge badge-sm badge-success badge-soft',
   set: 'badge badge-sm badge-info badge-soft',
@@ -22,7 +14,6 @@ class EnvSetupDialog extends HTMLElement {
   #body = null
   #plan = null
 
-  // `() => void` — the shell owns the write.
   onApply = null
 
   open(plan) {
@@ -68,8 +59,6 @@ class EnvSetupDialog extends HTMLElement {
         : null,
     ].filter(Boolean)
 
-    // Filtered, not passed straight through: an absent section is `null`, and
-    // `replaceChildren` renders that as the literal text "null".
     this.#body.replaceChildren(
       ...[
         el(
@@ -82,8 +71,6 @@ class EnvSetupDialog extends HTMLElement {
         identity.length ? el('div', 'flex flex-col gap-1', ...identity) : null,
         plan.variables.length ? rowsTable(t('env.variables'), plan.variables, 'variable') : null,
         plan.headers.length ? rowsTable(t('env.headers'), plan.headers, 'header') : null,
-        // Said before the choice, because it is the choice: the URL is already
-        // gone from the address bar, so "later" is not on offer.
         el('p', 'text-xs text-subtle', text(t('envSetup.noLater'))),
         this.#actions(),
       ].filter(Boolean),
@@ -105,9 +92,6 @@ class EnvSetupDialog extends HTMLElement {
   }
 }
 
-// The value column. A sensitive value is never revealed here: the user is
-// accepting a credential, not reading one — and an empty one says so in words,
-// because a blank cell reads as a bug.
 function valueCell(row) {
   if (row.sensitive && row.value) {
     const masked = el('span', 'font-mono text-subtle', text(MASK))
@@ -127,7 +111,6 @@ function rowsTable(caption, rows, kind) {
         'tr',
         '',
         el('td', 'font-mono text-xs', text(row.name)),
-        // The word carries the meaning; the color only repeats it (rule 15).
         el(
           'td',
           '',
@@ -158,7 +141,6 @@ function rowsTable(caption, rows, kind) {
             el(
               'tr',
               '',
-              // i18n keys, not Tailwind classes: rule 2 is about the JIT purge.
               ...['columnName', 'columnAction', 'columnValue'].map((key) =>
                 el('th', '', text(t(`envSetup.${key}`))),
               ),
@@ -177,7 +159,6 @@ function changeRow(label, from, to) {
     'div',
     'flex flex-wrap items-baseline gap-2 text-sm',
     el('span', 'text-xs text-subtle', text(label)),
-    // On a creation there is no "before" to strike through.
     from ? el('code', 'font-mono text-xs line-through text-faint', text(from)) : null,
     from ? el('span', 'text-faint', text('→')) : null,
     el('code', 'font-mono text-xs', text(to)),

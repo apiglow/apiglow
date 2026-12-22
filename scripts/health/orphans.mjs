@@ -1,6 +1,3 @@
-// Files under src/ unreachable from what the repo builds: the app
-// (dist/app.js), the audit it loads on demand (dist/audit.js), and the CLI
-// (dist/cli.js), which walks into export generators the app itself never loads.
 import { headline, read, section, walk } from './lib.mjs'
 
 const ENTRIES = ['src/app.js', 'src/audit.js', 'scripts/cli.mjs']
@@ -23,13 +20,10 @@ const queue = [...ENTRIES]
 while (queue.length) {
   const file = queue.shift()
   const src = read(file)
-  // Static `import … from '…'`, side-effect `import '…'` and dynamic
-  // `import('…')` — the three forms the codebase uses.
   for (const m of src.matchAll(
     /(?:^|[^\w.])import\s*(?:[^'"]*?from\s*)?[('\s]*['"]([^'"]+)['"]/gm,
   )) {
     const target = resolveImport(file, m[1])
-    // `.mjs` too: the CLI entry reaches src/ through its command modules.
     if (!/\.m?js$/.test(target ?? '') || seen.has(target)) continue
     seen.add(target)
     queue.push(target)

@@ -34,9 +34,6 @@ describe('loadInlineApiModel', () => {
     expect(model.operations[0].id).toBe('listPets')
   })
 
-  // The audit reads both shapes (docs/audit.md §5): a dereferenced `$ref` is
-  // indistinguishable from an inline definition, so the source is the only place
-  // an unused component is observable.
   it('returns the source with its $refs intact next to the dereferenced document', async () => {
     const { source, document } = await loadInlineApiModel(structuredClone(DOC))
     const content = (doc) => doc.paths['/pets'].get.responses[200].content['application/json']
@@ -56,9 +53,6 @@ describe('loadInlineApiModel', () => {
     expect(model.operations).toEqual([])
   })
 
-  // A host page has every reason to paste the YAML it publishes rather than
-  // convert it. ref-parser already carries a YAML parser: no new dependency,
-  // The platform-first dependency rule holds (architecture.md §14.2).
   it('accepts an inline YAML document', async () => {
     const yaml = [
       'openapi: 3.1.0',
@@ -87,10 +81,8 @@ describe('loadInlineApiModel', () => {
     const { model, source } = await loadInlineApiModel(yaml)
     expect(model.info.title).toBe('Inline YAML')
     expect(model.operations[0].id).toBe('listPets')
-    // Internal `$ref`s resolve exactly as they do for a JSON string.
     const schema = model.operations[0].responses[0].contents[0].schema
     expect(schema.properties.map((p) => p.name)).toEqual(['name'])
-    // And the audit still gets the `$ref`-bearing source.
     expect(source.paths['/pets'].get.responses['200'].content['application/json'].schema).toEqual({
       $ref: '#/components/schemas/Pet',
     })
@@ -107,8 +99,6 @@ describe('loadInlineApiModel', () => {
     expect(model.baseUri).toBe('https://api.example.com/specs/pets.json')
   })
 
-  // A broken reference costs the reader what it points at, not the whole
-  // document — and the audit names it (docs/audit.md, `ref-resolves`).
   it('loads a document whose $refs lead nowhere, leaving them as written', async () => {
     const doc = {
       openapi: '3.1.0',
@@ -133,8 +123,6 @@ describe('loadInlineApiModel', () => {
     expect(model.operations).toHaveLength(1)
   })
 
-  // ref-parser leaves `null` at every use of a chain through a missing pointer,
-  // and names only the pointer in its errors.
   it('puts back a $ref whose chain breaks further down, next to an external one', async () => {
     const doc = {
       openapi: '3.1.0',
@@ -158,20 +146,14 @@ describe('loadInlineApiModel', () => {
   })
 
   it('types the errors: unreadable JSON, unusable value, non-OpenAPI schema', async () => {
-    // Neither JSON nor YAML: an unclosed flow mapping is malformed in both.
     await expect(loadInlineApiModel('{ nope')).rejects.toMatchObject({ code: 'malformed' })
     await expect(loadInlineApiModel(42)).rejects.toBeInstanceOf(SchemaLoadError)
-    // 2.0 is converted, not rejected: the unsupported case is a Swagger
-    // version with no conversion table.
     await expect(loadInlineApiModel({ swagger: '1.2' })).rejects.toMatchObject({
       code: 'unsupported-version',
     })
   })
 })
 
-// A text the strict read refuses is read tolerantly (docs/architecture.md
-// §14.21): what can be recovered opens, with what is wrong in it as
-// `problems`; what cannot says why, line and column, and carries what it holds.
 describe('loadInlineApiModel on a text the strict read refuses', () => {
   const YAML = 'openapi: 3.1.0\ninfo:\n  title: T\n  version: "1"\npaths:\n  /a:\n    get:\n'
   const OPERATION = '      responses:\n        "200": { description: ok }\n'
@@ -220,8 +202,6 @@ describe('loadInlineApiModel on a text the strict read refuses', () => {
     }
   })
 
-  // The audit's reading (docs/audit.md §8): a version this app does not read is
-  // graded anyway, with the newest semantics; the page keeps refusing it.
   it('reads any version under `anyVersion`, and only then', async () => {
     const v4 = { ...structuredClone(DOC), openapi: '4.0.0' }
     await expect(loadInlineApiModel(structuredClone(v4))).rejects.toMatchObject({

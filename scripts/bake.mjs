@@ -1,26 +1,3 @@
-// `apiglow bake` (docs/seo.md §4): the author-side companion that writes the
-// documentation to disk as static files — a `.md` mirror and an `.html`
-// snapshot per route, `sitemap.xml`, `llms.txt` and `llms-full.txt`. It is what
-// makes a hash-routed, client-rendered install visible to a crawler that runs
-// no JavaScript and to an agent that only fetches URLs.
-//
-// It is not a prerender of the app: no DOM, no web components, no second
-// rendering engine. It reads the host config the way the app reads it
-// (`src/config.js`, `src/specs.js`), loads the schema through the app's own
-// loader, and writes out the pure generators of `src/export/`. If a snapshot
-// and the app ever disagree, the generator is what gets fixed — and the in-app
-// "Copy page" output disagrees identically, which is how the snapshot tests
-// catch the drift.
-//
-// Two resolutions of the same declaration, and they are not the same address:
-//   - READING. What the config names is read from disk, under the config's own
-//     directory — a leading `/` included, because the config sits where the
-//     site is assembled and that is what the reader's server root will be. A
-//     URL carrying a scheme is fetched as it stands. This is what lets a bake
-//     run in CI before anything is deployed.
-//   - PUBLISHING. Every URL that goes INTO a generated file is resolved against
-//     `--site-url`, exactly as a browser resolves it against the host page.
-
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve as resolvePath } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -59,18 +36,12 @@ import { normalizeSpecsConfig } from '../src/specs.js'
 import { CliError, HAS_SCHEME, catalog, loadSpecModel, readText, refUrl } from './cli-support.mjs'
 import { serverUrl } from '../src/openapi/servers.js'
 
-// Publishing side: the address the same declaration answers at once the site is
-// served, which is where every generated link has to point.
 function publishUrl(ref, siteUrl) {
   const value = String(ref ?? '')
   if (!value) return ''
   return HAS_SCHEME.test(value) ? value : new URL(value, siteBase(siteUrl)).href
 }
 
-// The `docsPages` manifest form (docs/docs-pages.md §2.2): the same resolution
-// the shell does, minus the browser. Relative page URLs rebase on the
-// manifest's own address, which is what makes a docs folder movable in one
-// piece — and here that address is a file on disk.
 async function docsEntries(raw, base, warnings) {
   if (typeof raw !== 'string') return Array.isArray(raw) ? raw : []
   const url = refUrl(raw, base)
@@ -82,12 +53,6 @@ async function docsEntries(raw, base, warnings) {
   }
 }
 
-// → [{ page, text, format }] for the pages that have a body here. A page the
-// host page carries in an element (`contentId`) has none: it lives in HTML the
-// bake never sees, and saying so is better than emitting an empty mirror.
-// The reads run together — a docs folder is a folder of independent files —
-// and the results are collected in page order, so the warnings a run prints
-// stay the same from one bake to the next.
 async function docsBodies(pages, base, warnings) {
   const results = await Promise.all(
     pages.map(async (page) => {
@@ -112,8 +77,6 @@ async function docsBodies(pages, base, warnings) {
   return loaded
 }
 
-// What the bake adds to the publishable set: the recipe it writes next to the
-// mirror, and the address that file answers at.
 async function bakedScenarios(entries, { ops, base, specId, specUrl, siteUrl, warnings }) {
   const published = await publishedScenarios(entries, {
     ops,
@@ -133,10 +96,6 @@ async function bakedScenarios(entries, { ops, base, specId, specUrl, siteUrl, wa
     return {
       ...entry,
       recipe,
-      // Once the bake has run, every link points at what it wrote, the recipe
-      // included: the map is served from this tree and its entries are uniform
-      // there. The author's own file stays exactly where it was, and it is the
-      // CI panel that keeps naming that address (§3.2).
       recipeUrl: recipe
         ? bakedUrl(siteUrl, { kind: 'scenario', id: entry.id, specId }, RECIPE_EXT)
         : '',
@@ -145,22 +104,14 @@ async function bakedScenarios(entries, { ops, base, specId, specUrl, siteUrl, wa
 }
 
 function firstBaseUrl(model, environments, { specUrl, siteUrl }) {
-  // A baked file is read where nobody knows the environment's `{{variables}}`:
-  // filled in from the config, or the document's server when one is unset or
-  // sensitive (`publishableUrl`).
   const env = environments.find((entry) => entry?.baseUrl)
   const declared = env ? publishableUrl(env.baseUrl, configVariables(env.variables)) : null
   if (declared) return declared
   const server = model.servers?.[0]
   if (!server?.url) return ''
-  // Same base as the app's: what the document says it is, else where it is
-  // served from — a relative `/api/v3` is meaningless without one, and an
-  // inline schema is served from the host page like everything else it carries.
   return serverUrl(server, model.baseUri || specUrl || siteBase(siteUrl))
 }
 
-// A config environment's `variables` ({ name: value | { value, sensitive } })
-// as interpolation reads them.
 function configVariables(raw) {
   return Object.fromEntries(
     Object.entries(raw && typeof raw === 'object' ? raw : {}).map(([name, entry]) => [
@@ -172,9 +123,6 @@ function configVariables(raw) {
   )
 }
 
-// One spec, everything the emitters need: the model, the pages with their
-// bodies, the published workflows, and the two URLs the generated files talk
-// about (the schema's, and the API's).
 async function loadSpec(spec, { config, rootDocsPages, multi, base, siteUrl, language, warnings }) {
   const { loaded, config: effective } = await loadSpecModel(config, spec, { multi, base, warnings })
 
@@ -187,8 +135,6 @@ async function loadSpec(spec, { config, rootDocsPages, multi, base, siteUrl, lan
 
   const model = loaded.model
   const ops = [...model.operations, ...model.webhooks]
-  // An inline schema is published by nobody: there is no document to link, and
-  // no `sourceDescriptions` a runner could fetch (docs/architecture.md §5.14).
   const specUrl = spec.url ? publishUrl(spec.url, siteUrl) : ''
   const specId = multi ? spec.id : ''
   const scenarios =
@@ -212,24 +158,15 @@ async function loadSpec(spec, { config, rootDocsPages, multi, base, siteUrl, lan
     scenarios,
     specUrl,
     baseUrl: firstBaseUrl(model, effective.environments, { specUrl, siteUrl }),
-    // How many overlays stand between the published document and what this
-    // documentation renders: the caveat every hand-off pointing at that URL
-    // owes its reader.
     overlays: loaded.overlays?.actions ? loaded.overlays.count : 0,
   }
 }
 
-// Everything one spec contributes to the tree. `files` is the whole output, so
-// the multi-spec loop simply writes into it under its own `s/{specId}/` prefix.
 function emitSpec(source, { files, siteUrl, language, labels }) {
   const { specId, model, ops, pages, outline, scenarios, specUrl, baseUrl, overlays } = source
-  // The hash builders carry the multi-spec prefix, locked here exactly as the
-  // shell locks it at boot: the links back into the app are the app's own.
   setRouteSpecId(specId || null)
   const home = siteBase(siteUrl)
   const mdUrls = bakedUrls(siteUrl, { specId, ext: 'md' })
-  // The map covering this page, at the root every spec of the install shares:
-  // one `llms.txt` for the whole site, as the sitemap is one.
   const llmsUrl = `${siteRoot(siteUrl)}llms.txt`
 
   const emit = (target, { head, markdown, content = markdown, appHash }) => {
@@ -265,10 +202,6 @@ function emitSpec(source, { files, siteUrl, language, labels }) {
 
   for (const entry of scenarios) {
     const target = { kind: 'scenario', id: entry.id, specId }
-    // The recipe next to the mirror (docs/scenario-handoff.md §3.4): the
-    // authored document copied whole, or the one `toArazzo` generates. Written
-    // as JSON either way — a document authored in YAML is re-serialized rather
-    // than copied byte for byte, and its comments do not survive.
     if (entry.recipe) {
       files.set(bakedPath(target, RECIPE_EXT), `${JSON.stringify(entry.recipe, null, 2)}\n`)
     }
@@ -290,11 +223,6 @@ function emitSpec(source, { files, siteUrl, language, labels }) {
     )
   }
 
-  // The overview snapshot is the map of everything above, linking the `.html`
-  // pages — which is `llms.txt` with the human-facing mapper. It carries no
-  // `.md` mirror of its own: an agent reads the served `llms.txt` instead, and
-  // this page exists so a crawler arriving at the site root finds a link to
-  // every snapshot rather than a sitemap and nothing else.
   const index = (urls) =>
     toLlmsText(model, {
       docsUrl: siteUrl,
@@ -324,9 +252,6 @@ function emitSpec(source, { files, siteUrl, language, labels }) {
         title: page.title,
         content: docsPageBody(text, format),
       })),
-      // The recipe already published above, handed over as the entry's own
-      // document: `publishedArazzo` then returns it untouched instead of
-      // generating a second, identical one per scenario.
       scenarios: scenarios.map((entry) => ({ ...entry, arazzo: entry.recipe })),
       specUrl,
       urls: mdUrls,
@@ -335,9 +260,6 @@ function emitSpec(source, { files, siteUrl, language, labels }) {
   }
 }
 
-// The nav's arrangement, minus what the bake could not read: a page with no
-// body is emitted nowhere, and a map linking a file nobody wrote is worse than
-// one entry fewer. External links stay — they were never ours to serve.
 function bakedOutline(outline, slugs) {
   const kept = (entry) => entry.kind !== 'page' || slugs.has(entry.slug)
   return outline
@@ -349,16 +271,12 @@ function bakedOutline(outline, slugs) {
 
 export async function bake({
   config: raw,
-  // Where the config's own declarations are read from: its directory, and the
-  // working directory for a caller that has no file to point at.
   base = pathToFileURL(`${process.cwd()}/`),
   siteUrl,
   language = 'en',
 } = {}) {
   if (!siteUrl) throw new CliError('--site-url is required: every emitted URL derives from it')
   const config = hostConfig(raw)
-  // Baking a documentation that asks not to be indexed is a contradiction, and
-  // a silent one: the tree would be written, served, and crawled.
   if (config.seo.index === false) {
     throw new CliError('the config says seo: { index: false } — there is nothing to publish')
   }
@@ -372,15 +290,10 @@ export async function bake({
   try {
     specsConfig = normalizeSpecsConfig(config.openapi)
   } catch (err) {
-    // An invalid id or a duplicate one: the app refuses to boot on it, and the
-    // bake would otherwise write a tree at addresses that install cannot serve.
     throw new CliError(err.message)
   }
   for (const warning of specsConfig.warnings) warnings.push(warning)
 
-  // The root manifest describes the whole install, not one spec: read once,
-  // or a multi-spec bake fetches the same file per spec and repeats its
-  // failure warning as many times.
   const rootDocsPages = await docsEntries(config.docsPages, base, warnings)
 
   const files = new Map()
@@ -403,17 +316,12 @@ export async function bake({
     sitemapSources.push(emitted.sitemapSource)
   }
 
-  // The root files cover the whole site: one address a crawler is given, one
-  // map an agent reads first, whatever the install nests underneath.
   files.set('sitemap.xml', toSitemap(sitemapSources, { siteUrl }))
   files.set('llms.txt', llms.join('\n'))
   files.set('llms-full.txt', llmsFull.join('\n'))
   return { files, warnings }
 }
 
-// The tree is a handful of directories holding two files per route: creating
-// each one once, then writing in parallel, is what keeps a large spec from
-// paying one round trip per file.
 async function writeTree(out, files) {
   const targets = [...files].map(([path, content]) => [resolvePath(out, path), content])
   const dirs = new Set(targets.map(([target]) => dirname(target)))
@@ -457,8 +365,6 @@ export async function main(args) {
   }
   const { files, warnings } = await bake({
     config,
-    // The config's own directory is where its relative declarations live, the
-    // way the host page is where they live once served.
     base: pathToFileURL(configPath),
     siteUrl: values['site-url'],
     language: values.language,

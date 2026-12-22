@@ -7,11 +7,6 @@ import { buildRequest } from '../src/openapi/request-builder.js'
 import { isXmlMedia, xmlSample } from '../src/openapi/sample-xml.js'
 import { serverUrl } from '../src/openapi/servers.js'
 
-// Session 4 of docs/openapi-coverage.md: everything that decides what actually
-// leaves the browser once the values are typed — the Encoding Object, the two
-// serialization flags, cookie parameters, and the XML syntax the JSON sampler
-// could not express.
-
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
 const load = async (name, options) =>
@@ -29,8 +24,6 @@ describe('encoding normalization', () => {
     expect(multipart.encodings[0]).toMatchObject({
       property: 'metadata',
       contentType: 'application/json',
-      // Same defaults a query parameter gets: a form body is a query string
-      // written in another place.
       style: 'form',
       explode: true,
     })
@@ -39,8 +32,6 @@ describe('encoding normalization', () => {
   it('gives a part header the value the document declared for it', async () => {
     const model = await load('request-3.2.json')
     const multipart = contentOf(opById(model, 'upload'), 'multipart/form-data')
-    // `Content-Type` is dropped: the spec says `contentType` is where a part's
-    // media type is stated, and two places stating it is one too many.
     expect(multipart.encodings[0].headers).toEqual([
       {
         name: 'X-Part-Trace',
@@ -69,15 +60,12 @@ describe('parameter serialization flags', () => {
     const search = opById(await load('request-3.2.json'), 'search')
     expect(paramOf(search, 'q').allowReserved).toBe(true)
     expect(paramOf(search, 'verbose').allowEmptyValue).toBe(true)
-    // Absent, not false: the model prunes what the document did not say.
     expect(paramOf(search, 'session').allowReserved).toBeUndefined()
   })
 
   it('keeps RFC 3986 reserved characters when allowReserved is set', () => {
     expect(encodePair('q', 'a/b?c=d')).toBe('q=a%2Fb%3Fc%3Dd')
     expect(encodePair('q', 'a/b?c=d', { allowReserved: true })).toBe('q=a/b?c=d')
-    // A space is never structure: `%20` rather than URLSearchParams' `+`,
-    // which would be a second lie about a value kept verbatim.
     expect(encodePair('q', 'a b', { allowReserved: true })).toBe('q=a%20b')
   })
 
@@ -118,10 +106,7 @@ describe('cookie parameters (T3)', () => {
       cookieValues: { session: 'abc', flags: ['a', 'b'] },
       authInjection: { headers: {}, query: {}, cookies: { token: 'zzz' }, used: [], missing: [] },
     })
-    // Exploding inside a single header value would repeat the name where no
-    // server reads a list: the style's delimiter joins instead.
     expect(built.headers.Cookie).toBe('session=abc; flags=a,b; token=zzz')
-    // Which is exactly what makes the browser drop it — the panel says so.
     expect(built.hasCookies).toBe(true)
   })
 
@@ -151,8 +136,6 @@ describe('encoding applied to a body', () => {
         { name: 'path', value: 'a/b' },
       ],
     })
-    // `explode: true` on an array repeats the pair; `allowReserved` on the
-    // other field keeps its slash.
     expect(built.body).toBe('tags=cat&tags=dog&path=a/b')
     expect(built.headers['Content-Type']).toBe('application/x-www-form-urlencoded')
   })
@@ -180,7 +163,6 @@ describe('encoding applied to a body', () => {
       },
       { name: 'cover', fileName: 'cat.png', contentType: 'image/png' },
     ])
-    // Multipart never gets a manual Content-Type: fetch owns the boundary.
     expect(built.headers['Content-Type']).toBeUndefined()
   })
 })
@@ -212,10 +194,7 @@ describe('XML', () => {
   it('escapes text and stays bounded on a recursive schema', async () => {
     const model = await load('request-3.2.json')
     const book = contentOf(opById(model, 'createBook'), 'application/xml').schema
-    // The prefix belongs to the schema that declares it, not to everything
-    // under it: only the root is `b:`-qualified.
     expect(xmlSample(book)).toContain('<title>Dune &amp; Sons &lt;best&gt;</title>')
-    // A cyclic node renders nothing rather than recursing (rule 7).
     const cyclic = { kind: 'object', properties: [] }
     cyclic.properties.push({ name: 'self', schema: { ...cyclic, circular: true } })
     expect(xmlSample(cyclic, { declaration: false })).toBe('<root />')
@@ -228,8 +207,6 @@ describe('$self (3.2)', () => {
       baseUri: 'https://api.example.com/specs/request.json',
     })
     expect(model.baseUri).toBe('https://api.example.com/specs/request.json')
-    // What it is for: a relative server resolves against the document's own
-    // URI, not against wherever this copy is served from.
     expect(serverUrl(model.servers[0])).toBe('https://api.example.com/v2')
   })
 

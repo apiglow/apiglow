@@ -1,12 +1,5 @@
 import { pointer } from '../pointer.js'
 
-// Docs readiness: the try-it drives authorizationCode (authorizationUrl +
-// tokenUrl) and clientCredentials (tokenUrl) itself — see src/openapi/oauth.js.
-// A flow missing one of its URLs falls back to pasting a token by hand, when
-// it is not simply unusable.
-//
-// URLs each flow requires, per the OpenAPI spec. `deviceAuthorization` is 3.2:
-// listing it costs nothing on older documents, where the key cannot appear.
 const REQUIRED_URLS = {
   implicit: ['authorizationUrl'],
   password: ['tokenUrl'],

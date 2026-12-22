@@ -1,9 +1,3 @@
-// Docs readiness: without operationId the route falls back to
-// `{method}-{path-slug}`, so every deep link shared by a reader breaks the day
-// the path is renamed — and renaming a path is exactly what versioning is for.
-//
-// Callbacks are out: they are routed to as part of their parent's page, so
-// there is no fallback route id to name and nothing for the reader to fix.
 export const operationIdPresent = {
   id: 'operation-id-present',
   category: 'readiness',

@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { headingIds, splitSections } from '../src/docs/sections.js'
 import { buildSearchIndex, searchIndex } from '../src/search/index.js'
 
-// docs/docs-pages.md §6 — what the palette indexes once it goes from titles to
-// content, and the anchors its results land on.
-
 describe('heading ids', () => {
   it('slugifies and uniquifies in document order', () => {
     const next = headingIds()
@@ -70,8 +67,6 @@ describe('markdown splitting', () => {
     expect(sections[0].text).toContain('curl /pets')
   })
 
-  // §4.6 — the container tags are syntax. What the reader sees of them is a
-  // card title and a tab label, and that is what a search has to find.
   it('indexes a prose component by its labels, never by its markup', () => {
     const [only] = splitSections(
       [
@@ -170,8 +165,6 @@ describe('index integration', () => {
 })
 
 describe('setext headings', () => {
-  // marked renders these as h1/h2 and the renderer gives them an id, so the
-  // splitter has to count them or every later anchor shifts by one.
   it('splits on them and keeps the id sequence aligned with the renderer', () => {
     const sections = splitSections(
       ['Overview', '========', '', 'Intro.', '', '## Overview', '', 'Again.'].join('\n'),

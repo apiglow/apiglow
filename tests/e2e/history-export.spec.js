@@ -1,5 +1,3 @@
-// IndexedDB history (docs/architecture.md §5.6) and clipboard exports
-// (§5.7), including "Copy page".
 import { test, expect } from '@playwright/test'
 import {
   API_BASE,
@@ -18,19 +16,16 @@ import {
   tryIt,
 } from './helpers.js'
 
-// Sends a successful listPets request — raw material for the tests below.
 async function sendOne(page) {
   const calls = await mockApi(page)
   await gotoApp(page, '#/op/listPets')
   await send(page)
-  // the duration only appears with a real response (the example already shows "200")
   await expectResponded(page)
   await expect.poll(() => calls.length).toBe(1)
   return calls
 }
 
-// Expands a history entry: the DaisyUI collapse checkbox covers the
-// title, clicking the title would get intercepted.
+// daisyUI's collapse checkbox covers the title and would intercept a click on it.
 function expandEntry(entry) {
   return entry.locator('input[type="checkbox"]').first().check()
 }
@@ -48,29 +43,19 @@ test('a sent request lands in the history, sensitive values masked by default', 
   await expect(entry).toHaveCount(1)
   await expect(entry).toContainText('200')
   await expect(entry).toContainText('e2e')
-  // endpoint group, between the date and the verb
   await expect(entry).toContainText('Pets')
   await expandEntry(entry)
-  // the bearer token is sensitive → redacted on display
   await expect(entry).toContainText('••••')
   await expect(entry).not.toContainText('e2e-bearer-token')
-  // …explicitly disableable
   await historyModal(page)
     .locator('label', { hasText: 'Mask sensitive values' })
     .locator('input.toggle')
     .uncheck()
-  // The toggle rebuilds the list, so the row comes back closed — and a closed
-  // row carries no detail at all.
   const rebuilt = historyModal(page).locator('.collapse')
   await expandEntry(rebuilt)
   await expect(rebuilt).toContainText('e2e-bearer-token')
 })
 
-// A closed row is a title line and nothing else. Building its detail redacts
-// the entry, builds an export bar and re-highlights the response body
-// (hljs → DOMPurify → innerHTML) — milliseconds per entry, for content
-// `content-visibility: hidden` never lays out, and the whole list is rebuilt on
-// every keystroke in the free-text filter.
 test('a collapsed entry carries no detail until it is opened', async ({ page }) => {
   await sendOne(page)
   await openHistory(page)
@@ -83,10 +68,6 @@ test('a collapsed entry carries no detail until it is opened', async ({ page }) 
   expect(await detail.evaluate((node) => node.childElementCount)).toBeGreaterThan(0)
 })
 
-// `list()` walks the whole timestamp cursor and deserializes every record,
-// bodies included — tens of milliseconds on a full store. The filters narrow
-// the ROWS, never the read, so the store is read once per open and a keystroke
-// costs nothing in IndexedDB.
 test('opening the history reads the store once, and filtering re-reads nothing', async ({
   page,
 }) => {
@@ -99,17 +80,14 @@ test('opening the history reads the store once, and filtering re-reads nothing',
     }
   })
   await sendOne(page)
-  // The send's `change` event refreshes the local metrics with a walk of its
-  // own, asynchronously: the strip it renders is the proof that walk is done.
-  // Snapshotting the counter before it lands would count it against the open.
+  // The send also triggers an asynchronous store walk; this strip proves it is over before the
+  // counter is read.
   await expect(page.locator('main section#recent')).toBeVisible()
 
-  // Counted from just before the open: writing an entry purges, which walks the
-  // same cursor, and that is not what is being bounded here.
   const before = await page.evaluate(() => window.__historyCursors)
   await openHistory(page)
   await expect(historyModal(page).locator('.collapse')).toHaveCount(1)
-  // One walk for the rows, one for the retention line's whole-store stats.
+  // One walk for the rows, one for the retention line's stats.
   const onOpen = (await page.evaluate(() => window.__historyCursors)) - before
   expect(onOpen).toBeLessThanOrEqual(2)
 
@@ -118,9 +96,6 @@ test('opening the history reads the store once, and filtering re-reads nothing',
   expect((await page.evaluate(() => window.__historyCursors)) - before).toBe(onOpen)
 })
 
-// Same reading as the try-it panel's, recomputed from the stored headers
-// (network-insights decision 3). The two actions stay in the panel, which is
-// the only surface that can show what they send back.
 test('an archived entry shows the same insights, without the live actions', async ({ page }) => {
   await mockApi(page, {
     headers: {
@@ -138,18 +113,13 @@ test('an archived entry shows the same insights, without the live actions', asyn
   await expandEntry(entry)
   const strip = entry.locator('[data-insight-strip]')
   await expect(strip).toContainText('Rate limit 7/100 left')
-  // Spent by the time it is read: a clock time, not a countdown to a past instant.
   await expect(strip).toContainText('reset at')
   await expect(strip).not.toContainText('resets in')
   await expect(strip.getByRole('button', { name: 'Conditional replay' })).toHaveCount(0)
 })
 
-// The transfer facts come from the Resource Timing entry, which no route
-// interception can stage: Chromium reports the fulfilled body's size for both
-// the encoded and the decoded one, so a compression ratio is unstageable. The
-// entry the app itself wrote is therefore decorated with the snapshot a real
-// h2 + gzip exchange leaves, and the assertion is on the reading of it — which
-// is what this session added (network-insights §5.2).
+// Written into the entry: Chromium reports the same encoded and decoded size for an intercepted
+// response, so no compression ratio.
 test('the transfer snapshot reads as a protocol badge and a compression ratio', async ({
   page,
 }) => {
@@ -187,14 +157,11 @@ test('the transfer snapshot reads as a protocol badge and a compression ratio', 
   await expect(strip).toContainText('Compressed 8.0 kB on the wire → 64.0 kB (×8.0)')
 })
 
-// Retention is enforced on every write; if the user can't see the rules, an
-// entry disappearing reads as data loss (bounded-storage policy).
 test('the history states its retention rules and the age of its oldest entry', async ({ page }) => {
   await sendOne(page)
   await openHistory(page)
   await expect(historyModal(page)).toContainText('1/500 entries kept')
   await expect(historyModal(page)).toContainText('deleted after 30 days')
-  // Nothing to state on an empty history — the empty message says it all.
   page.once('dialog', (dialog) => dialog.accept())
   await historyModal(page).getByRole('button', { name: 'Clear history' }).click()
   await expect(historyModal(page)).not.toContainText('entries kept')
@@ -224,14 +191,12 @@ test('load in try-it reopens the operation with the stored request as editable s
   page,
 }) => {
   await sendOne(page)
-  // starting from another view to verify the navigation
   await clickNavOp(page, 'getPet')
   await openHistory(page)
   await expandEntry(historyModal(page).locator('.collapse').first())
   await historyModal(page).getByRole('button', { name: 'Load in try-it' }).click()
   await expect(historyModal(page)).not.toBeVisible()
   await expect(page.locator('main h1')).toHaveText('List all pets')
-  // the stored headers become editable panel rows again
   await openTryItIfMobile(page)
   await expect(tryIt(page).locator('input[aria-label="Header name"]').first()).toBeVisible()
   const names = await tryIt(page)
@@ -268,13 +233,10 @@ test('a network failure is also recorded, filterable by status "Network error"',
   await expect(entry).toContainText('No response (network error)')
 })
 
-// --- Try-it export bar (same generators as history) ---
-
 function exportBar(page) {
   return tryIt(page).locator('[data-export-bar]')
 }
 
-// The format is chosen in the export bar's icon dropdown.
 async function copyExport(page, format) {
   await exportBar(page).locator('[data-format-picker] summary').click()
   await exportBar(page).locator(`[data-format="${format}"]`).click()
@@ -286,7 +248,6 @@ test('cURL export: secrets masked by default, plain on demand, {{var}} template 
   page,
 }) => {
   await sendOne(page)
-  // Format proposed by default: Debug (everything).
   await expect(exportBar(page).locator('[data-format-picker] summary')).toContainText(
     'Debug (everything)',
   )
@@ -327,8 +288,6 @@ test('Postman v2.1, Markdown, HAR and Debug exports are generated from the same 
   const har = JSON.parse(await copyExport(page, 'har'))
   expect(har.log.version).toBe('1.2')
   expect(har.log.entries).toHaveLength(1)
-  // The entry comes from a real send: `headersMs` is populated, so waiting
-  // and receiving are indeed two distinct durations, summing to `time`.
   const { time, timings } = har.log.entries[0]
   expect(timings.wait).toBeGreaterThan(0)
   expect(timings.send + timings.wait + timings.receive).toBe(time)
@@ -337,13 +296,9 @@ test('Postman v2.1, Markdown, HAR and Debug exports are generated from the same 
   expect(debug).toContain('/v1/pets')
 })
 
-// --- "Copy page": endpoint doc → Markdown / LLM (post-MVP) ---
-
 test('copy page as Markdown puts the endpoint doc in the clipboard', async ({ page }) => {
   await gotoApp(page, '#/op/listPets')
-  // Menu and item both live in the doc: the sheet is closed once and stays
-  // closed, where clickInDoc would put the panel back over the menu it just
-  // opened.
+  // Not `clickInDoc`: below lg it would reopen the panel over the menu it just opened.
   await closeMobilePanels(page)
   await page.locator('main details.dropdown > summary', { hasText: 'Copy page' }).click()
   await page.getByRole('button', { name: 'Copy as Markdown' }).click()
@@ -362,7 +317,6 @@ test('view as Markdown shows the source the copy item would put in the clipboard
   await page.getByRole('button', { name: 'View as Markdown' }).click()
   const dialog = page.locator('dialog[data-markdown-source]')
   await expect(dialog).toBeVisible()
-  // Source, not rendered Markdown: the heading marks are part of what is shown.
   await expect(dialog.locator('pre')).toContainText('# List all pets')
   await expect(dialog.locator('pre')).toContainText('GET')
   const downloadPromise = page.waitForEvent('download')
@@ -379,9 +333,6 @@ test('open in ChatGPT opens a popup with the doc embedded in the prompt', async 
       r.fulfill({ status: 200, contentType: 'text/html', body: '<html>stub</html>' }),
     )
   await gotoApp(page, '#/op/listPets')
-  // Menu and item both live in the doc: the sheet is closed once and stays
-  // closed, where clickInDoc would put the panel back over the menu it just
-  // opened.
   await closeMobilePanels(page)
   await page.locator('main details.dropdown > summary', { hasText: 'Copy page' }).click()
   const popupPromise = page.waitForEvent('popup')
@@ -392,17 +343,11 @@ test('open in ChatGPT opens a popup with the doc embedded in the prompt', async 
   expect(q).toContain('List all pets')
 })
 
-// --- run selector: endpoint history in the response panel ---
-
-// The panel contains two mockups (snippet then response): the last one is
-// the response one.
 function respPanel(page) {
   return tryIt(page).locator('.api-code-panel').last()
 }
 
 function runSelector(page) {
-  // The panel carries three dropdowns (runs, export, scenario capture):
-  // only an explicit marker distinguishes them without relying on placement.
   return tryIt(page).locator('details[data-run-selector]')
 }
 
@@ -422,15 +367,12 @@ test('past calls of the endpoint are listed in the response panel and shown with
   await gotoApp(page, '#/op/listPets')
   await send(page)
   await expect(respPanel(page)).toContainText('Rex')
-  // Route registered after the first: it's the one answering now.
   const failing = await mockApi(page, { status: 503, body: { error: 'down' } })
   await send(page)
   await expect(respPanel(page)).toContainText('down')
 
   await openRunSelector(page)
-  // 2 runs + the "Full history…" entry
   await expect(runItems(page)).toHaveCount(3)
-  // the most recent one first, explicitly marked
   await expect(runItems(page).nth(0)).toContainText('Latest')
   await expect(runItems(page).nth(0)).toContainText('503')
   await expect(runItems(page).nth(1)).toContainText('200')
@@ -453,13 +395,11 @@ test('selecting an archived call reloads the form, and the draft is restorable',
   await expect(respPanel(page)).toContainText('Rex')
   await panelField(page, 'limit').fill('99')
 
-  // The selection reloads the original request with no other action needed…
   await openRunSelector(page)
   await runItems(page).nth(0).click()
   await expect(panelField(page, 'limit')).toHaveValue('7')
   await expect(respPanel(page)).toContainText('Rex')
 
-  // …and the draft set aside comes back with one click.
   await tryIt(page).getByRole('button', { name: 'Back to my request' }).click()
   await expect(panelField(page, 'limit')).toHaveValue('99')
   await expect(tryIt(page)).not.toContainText('Archived call')
@@ -481,13 +421,11 @@ test('an archived network failure is shown as archived, not as a failure that ju
   await send(page)
   await expect(tryIt(page)).toContainText('Request failed at network level')
 
-  // The failed run can be viewed like any other…
   await openRunSelector(page)
   await expect(runItems(page).nth(0)).toContainText('Network error')
   await runItems(page).nth(1).click()
   await expect(respPanel(page)).toContainText('Rex')
 
-  // …and the archived failure reads back without passing for a current failure.
   await openRunSelector(page)
   await runItems(page).nth(0).click()
   await expect(tryIt(page)).toContainText('Archived call')
@@ -509,7 +447,6 @@ test('reloading a past call syncs the body fields of the doc, not just the snipp
   await send(page)
   await expectResponded(page)
 
-  // We modify the draft: the archived request must bring back ITS values.
   await editInDoc(page, async () => {
     await docField('name').fill('Bella')
     await docField('status').selectOption('pending')
@@ -521,7 +458,6 @@ test('reloading a past call syncs the body fields of the doc, not just the snipp
   await expect(docField('status')).toHaveValue('sold')
   await expect(tryIt(page)).toContainText('Rex')
 
-  // Back to the draft: the doc follows in this direction too.
   await tryIt(page).getByRole('button', { name: 'Back to my request' }).click()
   await expect(docField('name')).toHaveValue('Bella')
 })
@@ -554,7 +490,6 @@ test('a long response body is pretty-printed and folded behind Show more', async
   const entry = historyModal(page).locator('.collapse')
   await expandEntry(entry)
 
-  // The body is re-indented (the API responds minified) and colorized.
   const body = entry.locator('pre code.language-json')
   await expect(body).toContainText('"name": "pet-0"')
   const toggle = entry.locator('[data-body-toggle]')

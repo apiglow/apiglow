@@ -1,17 +1,3 @@
-// One number, one source: package.json. Every place a reader can copy an
-// install line from — the README snippet, the demo page, the docs, the CI
-// snippets running the CLI through `npx` or the GitHub Action — is rewritten
-// from it, and `--check` (run in CI) fails on the first pin that drifted.
-//
-// Two spellings are deliberately left alone:
-// - `@current`, the unmoving alias the e2e fixtures load (scripts/preview-cdn.mjs);
-// - CHANGELOG.md, where a URL under an old heading documents that old version.
-//
-// Prose (`.md`) only ever names a released version: a `-rc` is a rehearsal
-// nobody should be told to install, and the README is a shop window. The host
-// pages follow `package.json` whatever it says — `preview:cdn` serves exactly
-// that version and refuses to start when the demo page disagrees, so an
-// unsynced prerelease there would take the whole e2e suite down with it.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,10 +10,7 @@ const check = process.argv.includes('--check')
 const EXTENSIONS = ['.md', '.html', '.js', '.mjs', '.json', '.txt', '.yml', '.yaml']
 const EXCLUDED = ['CHANGELOG.md']
 const pin = new RegExp(`(/npm/${pkg.name}@)([^/"'\\s]+)(/)`, 'g')
-// The other line a reader copies: the CLI run through `npx`, pinned for the
-// same reason as the script tag (docs/audit.md §8.5).
 const npxPin = new RegExp(`(\\bnpx (?:--yes |-y )?${pkg.name}@)([^\\s"'\`]+)()`, 'g')
-// The GitHub Action runs the CLI version its tag names (apiglow/audit-action).
 const actionPin = new RegExp(`(\\b${pkg.name}/audit-action@v)([^\\s"'\`]+)()`, 'g')
 
 const tracked = spawnSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })

@@ -3,9 +3,6 @@ import { toArazzo } from '../src/export/arazzo.js'
 import { isArazzoDocument, parseArazzo } from '../src/import/arazzo.js'
 import { normalizeScenario } from '../src/scenarios/model.js'
 
-// Arazzo 1.1 → scenarios (docs/openapi-coverage.md §4.7). The operation list
-// comes in as data: this module resolves references, it never sees a model.
-
 const OPS = [
   {
     id: 'createPet',
@@ -97,9 +94,6 @@ describe('parseArazzo — document', () => {
   })
 })
 
-// 1.1 lets a step describe an AsyncAPI message instead of an HTTP call. There
-// is no transport for it in a browser, so the degradation is deliberate — what
-// matters is that the step is named rather than called malformed.
 describe('parseArazzo — AsyncAPI steps', () => {
   it('names an AsyncAPI step and imports the HTTP ones around it', () => {
     const result = one(
@@ -126,9 +120,6 @@ describe('parseArazzo — AsyncAPI steps', () => {
   })
 })
 
-// Fields Arazzo 1.1 defines that an importer could walk past without a word.
-// A document that imports while saying less than the file said is the failure
-// this whole module is built against.
 describe('parseArazzo — fields that used to be silent', () => {
   it('qualifies scenario names with the document title, but only when it disambiguates', () => {
     const many = parseArazzo(
@@ -146,7 +137,6 @@ describe('parseArazzo — fields that used to be silent', () => {
       'Petstore flows — Create',
       'Petstore flows — Read',
     ])
-    // One workflow has nothing to be told apart from.
     const one = parseArazzo(
       {
         arazzo: '1.1.0',
@@ -181,7 +171,6 @@ describe('parseArazzo — fields that used to be silent', () => {
     expect(two.warnings).toEqual([
       { code: 'arazzo-source-ambiguous', stepId: 'create', source: 'openapi' },
     ])
-    // Named, not dropped: the step still resolves against the loaded schema.
     expect(two.scenarios[0].steps[0].opId).toBe('createPet')
   })
 
@@ -205,7 +194,6 @@ describe('parseArazzo — fields that used to be silent', () => {
         { stepId: 'unreached', operationId: 'createPet' },
       ]),
     )
-    // 'read' depends on a step that already ran: nothing to say.
     expect(result.warnings).toEqual([
       { code: 'arazzo-step-depends-on', stepId: 'late', unmet: ['never-run'] },
       { code: 'arazzo-step-depends-on', stepId: 'ahead', unmet: ['unreached'] },
@@ -213,7 +201,6 @@ describe('parseArazzo — fields that used to be silent', () => {
     expect(result.scenarios[0].steps).toHaveLength(5)
   })
 
-  // A named field is an honoured field: no warning, the value is on the step.
   it('carries a step timeout onto the step', () => {
     const result = one(doc([{ stepId: 'create', operationId: 'createPet', timeout: 5000 }]))
     expect(result.warnings).toEqual([])
@@ -225,7 +212,6 @@ describe('parseArazzo — fields that used to be silent', () => {
     expect(result.warnings).toEqual([
       { code: 'arazzo-step-rejected', reason: 'step-timeout-invalid', index: 0 },
     ])
-    // Named, never fatal: the step is imported without the deadline.
     expect(result.scenarios[0].steps[0].timeout).toBeUndefined()
   })
 
@@ -323,8 +309,6 @@ describe('parseArazzo — request', () => {
     expect(step.request.query).toEqual({ verbose: 'true' })
   })
 
-  // "applicable for all steps described under this workflow … can be
-  // overridden at the step level but cannot be removed there".
   it('applies workflow-level parameters to every step, the step overriding', () => {
     const result = one(
       doc(
@@ -350,8 +334,6 @@ describe('parseArazzo — request', () => {
     const [a, b] = result.scenarios[0].steps
     expect(a.request.headers).toEqual([{ name: 'X-Key', value: 'workflow-key' }])
     expect(a.request.query).toEqual({ trace: 'on' })
-    // The step wins on its own name, and inherits the rest — "cannot be
-    // removed there".
     expect(b.request.headers).toEqual([{ name: 'X-Key', value: 'step-key' }])
     expect(b.request.query).toEqual({ trace: 'on', page: '2' })
     expect(result.warnings).toEqual([])
@@ -435,9 +417,6 @@ describe('parseArazzo — request', () => {
     ])
   })
 
-  // `$self` (1.1) is a base for relative references, not a value: nothing one
-  // loaded document can resolve against another. It lands where every unknown
-  // runtime expression lands, quoted rather than swallowed.
   it('names a $self-rooted expression instead of sending it as a value', () => {
     const result = one(
       doc([
@@ -459,13 +438,7 @@ describe('parseArazzo — request', () => {
         {
           stepId: 'read',
           operationId: 'createPet',
-          parameters: [
-            { name: 'petId', value: '1' },
-            // A reference into a map we do not index: still refused, and
-            // refused for being unresolvable rather than for being a
-            // reference.
-            { reference: '$components.inputs.limit' },
-          ],
+          parameters: [{ name: 'petId', value: '1' }, { reference: '$components.inputs.limit' }],
         },
       ]),
     )
@@ -473,8 +446,6 @@ describe('parseArazzo — request', () => {
     expect(result.scenarios[0].steps[0].request.query).toEqual({})
   })
 
-  // A Reusable Object names something the same document carries: refusing it
-  // was a property of this reader, not of the file.
   it('resolves a parameter reference into the document own components', () => {
     const withComponents = (components, parameters) =>
       parseArazzo(
@@ -499,16 +470,12 @@ describe('parseArazzo — request', () => {
     expect(resolved.warnings).toEqual([])
     expect(resolved.scenarios[0].steps[0].request.query).toEqual({ limit: '10' })
 
-    // "Sets a value of the referenced parameter": the Reusable Object's own
-    // value wins.
     const overridden = withComponents(
       { parameters: { limit: { name: 'limit', in: 'query', value: '10' } } },
       [{ reference: '$components.parameters.limit', value: '50' }],
     )
     expect(overridden.scenarios[0].steps[0].request.query).toEqual({ limit: '50' })
 
-    // The referenced value goes through the same expression translation as an
-    // inline one.
     const templated = withComponents(
       { parameters: { key: { name: 'X-Key', in: 'header', value: '$inputs.apiKey' } } },
       [{ reference: '$components.parameters.key' }],
@@ -546,7 +513,6 @@ describe('parseArazzo — request', () => {
         reference: '$components.parameters.absent',
       },
     ])
-    // Named, never fatal: the step is still there.
     expect(missing.scenarios[0].steps).toHaveLength(1)
   })
 
@@ -742,7 +708,6 @@ describe('parseArazzo — outputs', () => {
           stepId: 'create',
           operationId: 'createPet',
           outputs: {
-            // xpath is waived, not missing: the waiver is about the language.
             petId: { context: '$response.body', selector: '/pets/id', type: 'xpath' },
             kept: '$response.body#/name',
           },
@@ -769,7 +734,6 @@ describe('parseArazzo — outputs', () => {
         },
       ]),
     )
-    // Composing a pointer and a query would be two languages in one address.
     expect(codes(result)).toEqual(['arazzo-output-unsupported'])
     expect(result.scenarios[0].steps[0].extract).toEqual([])
   })
@@ -805,9 +769,6 @@ describe('parseArazzo — outputs', () => {
   })
 })
 
-// The Selector Object is legal at four sites; `outputs` is the one we read.
-// At the other three it used to be walked as an ordinary object and land in
-// the request as data — a wrong request built without a word.
 describe('parseArazzo — Selector Objects outside outputs', () => {
   const selector = { context: '$response.body', selector: '$.id', type: 'jsonpath' }
 
@@ -826,7 +787,6 @@ describe('parseArazzo — Selector Objects outside outputs', () => {
     )
     const { request } = result.scenarios[0].steps[0]
     expect(request.query).toEqual({ petId: '' })
-    // Never "[object Object]".
     expect(request.headers).toEqual([{ name: 'X-Trace', value: '' }])
     expect(result.warnings).toEqual([
       { code: 'arazzo-selector-unsupported', stepId: 'read', type: 'jsonpath' },
@@ -958,7 +918,6 @@ describe('parseArazzo — success criteria', () => {
   })
 
   it('reads a jsonpath criterion as a query assertion', () => {
-    // The spec's own example (spec.openapis.org/arazzo/v1.1.0.html).
     expect(
       withCriteria([
         { context: '$response.body', condition: '$[?count(@.pets) > 0]', type: 'jsonpath' },
@@ -1003,8 +962,6 @@ describe('parseArazzo — success criteria', () => {
           operationId: 'createPet',
           successCriteria: [
             { condition: '^a', type: 'regex' },
-            // The whole body: our runner drops such a row, so importing it
-            // would show a check that never runs.
             { context: '$response.body', condition: '^a', type: 'regex' },
             { context: '$response.header.etag', condition: '^a', type: 'regex' },
             { context: '$response.body#/id', condition: '', type: 'regex' },
@@ -1058,8 +1015,6 @@ describe('parseArazzo — success criteria', () => {
 })
 
 describe('round trip', () => {
-  // Everything Arazzo can carry: a dotted input name (restored through the
-  // input description), a JSON body, parameters, an extraction, assertions.
   const SCENARIO = normalizeScenario({
     id: 'onboarding',
     name: 'Onboarding',
@@ -1085,8 +1040,6 @@ describe('round trip', () => {
     ],
   }).scenario
 
-  // The querystring parameter is 1.1's only new *emission*: the round trip is
-  // what proves the two halves agree on it, not the shapes taken separately.
   it('round-trips a whole query string through the querystring parameter', () => {
     const ops = [
       {
@@ -1110,8 +1063,6 @@ describe('round trip', () => {
     expect(withoutIds(result.scenarios[0])).toEqual(withoutIds(scenario))
   })
 
-  // The construct the 2026-08-07 plan exists for: an assertion whose language
-  // is a query, and whose criterion is the only one we emit with a `type`.
   it('round-trips a jsonpath assertion', () => {
     const scenario = normalizeScenario({
       id: 'has-pets',
@@ -1164,8 +1115,6 @@ describe('round trip', () => {
     const scenario = normalizeScenario({
       id: 'seeded',
       name: 'Seeded',
-      // A dotted name and a plain one: the dotted one only survives because
-      // the exported input keeps the original in its description.
       inputs: { 'auth.apiKey': 'demo', region: 'eu-west-1' },
       steps: [
         {
@@ -1183,7 +1132,6 @@ describe('round trip', () => {
       auth_apiKey: { type: 'string', description: 'auth.apiKey', default: 'demo' },
       region: { type: 'string', default: 'eu-west-1' },
     })
-    // A variable the scenario provides is not one the caller must supply.
     expect(exported.workflows[0].inputs.required).toEqual([])
     const result = parseArazzo(exported, { ops: OPS })
     expect(result.warnings).toEqual([])
@@ -1240,8 +1188,6 @@ describe('round trip', () => {
   })
 })
 
-// Ids are regenerated on import (a uuid is private to the browser that made
-// it): everything else has to come back identical.
 function withoutIds(scenario) {
   const { id, steps, ...rest } = scenario
   return { ...rest, steps: steps.map(({ id: stepId, ...step }) => step) }

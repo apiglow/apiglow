@@ -10,15 +10,6 @@ import {
   warningList,
 } from './take-away-panel.js'
 
-// "Automate this scenario" (docs/scenario-handoff.md §4): the CI job that runs
-// this workflow on a schedule, next to the export menu on the scenario page.
-// The shell — collapsed, the job shown rather than only copied, what the runner
-// would ignore above it, the variables it needs below it as names — is shared
-// with the other take-away panels and lives in `take-away-panel.js`.
-//
-// No document, no panel: an install whose schema is not published has nothing a
-// runner could fetch, so there is nothing to be right about (§2).
-
 const WARNING_KEYS = {
   version: 'ci.warn.version',
   versionUnstated: 'ci.warn.versionUnstated',
@@ -27,10 +18,6 @@ const WARNING_KEYS = {
   authored: 'ci.warn.authored',
 }
 
-// `state` / `onState`: the scenario view re-renders whole on every write, and
-// this panel is rebuilt with it. Its open state and the two selections live in
-// the view so a run landing its results does not close the panel under the
-// reader's fingers, nor send them back to the first runner.
 export function ciPanel({
   document: recipe,
   name = '',
@@ -63,7 +50,6 @@ export function ciPanel({
     },
   })
 
-  // Href and label are the selected runner's, set by the first `refresh()`.
   const docsLink = externalLink('link link-hover text-xs text-subtle', '')
   const warnings = warningList()
   const source = el('p', 'text-sm')
@@ -89,8 +75,6 @@ export function ciPanel({
       authored,
     })
     snippet = result.snippet
-    // A YAML job built from ids and a URL: a text node rather than markup, so
-    // there is nothing to sanitize and nothing that could carry any (rule 5).
     block.code.replaceChildren(text(snippet))
     const selected = CI_RUNNERS.find((entry) => entry.id === runnerId) ?? CI_RUNNERS[0]
     docsLink.href = selected.docs

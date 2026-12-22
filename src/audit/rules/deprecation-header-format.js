@@ -6,26 +6,6 @@ import {
 } from '../deprecation-headers.js'
 import { placeOf } from '../locate.js'
 
-// A `Deprecation` response header declared with the wrong value. RFC 9745 §2.1
-// makes it "an Item Structured Header Field; its value MUST be a Date as per
-// Section 3.3.7 of [RFC9651]": `@` and seconds since the epoch
-// (`Deprecation: @1688169599`). Its early drafts took
-// `IMF-fixdate / "true"` (draft-dalal-deprecation-header-03 §2.1), and
-// documents still say so: a boolean schema, a `date-time`,
-// `date` or `http-date` format, a schema whose type cannot be a string, an
-// example such as `true`, `Sun, 06 Nov 1994 08:49:37 GMT` or `2024-06-30`. A
-// client written from the document parses a value the API, once it follows
-// the RFC, never sends — and the client that reads the header to warn its
-// developers stays silent. This documentation prints the declared type next
-// to the header's name (`boolean`, `string (date-time)`), so the reader takes
-// the wrong shape from the page too.
-//
-// One check per `Deprecation` header (name without case) of a Response with a
-// schema or an example to judge; a `components.headers` entry once, at the
-// component. Webhook and callback responses included: the header is the same
-// on any response. The date's relation to `Sunset` is
-// `sunset-before-deprecation`'s; the other HTTP-date headers are
-// `http-date-headers'`.
 const DATE_FORMATS = new Set(['date-time', 'date', 'http-date'])
 
 export const deprecationHeaderFormat = {
@@ -51,8 +31,6 @@ export const deprecationHeaderFormat = {
   },
 }
 
-// The value is a string on the wire: a declared type that excludes it, or
-// admits a boolean, describes another field.
 function schemaFault(schema) {
   if (!schema) return null
   const types = (Array.isArray(schema.type) ? schema.type : [schema.type]).filter(

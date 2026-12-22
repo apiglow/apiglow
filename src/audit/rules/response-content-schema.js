@@ -4,25 +4,6 @@ import { pointer } from '../pointer.js'
 import { forbidsContent } from '../response-sites.js'
 import { isObject } from '../value-check.js'
 
-// A response media type with a structure to describe — JSON, XML, a form — and
-// no schema to describe it. The format is named, the payload is not: a client
-// generator gets no type for it, and this documentation
-// prints the body as `any`, with `null` for its generated JSON example (an XML
-// one has none at all) — the reader learns the format and nothing of the
-// fields. 3.2's `itemSchema` counts: it describes each item of a sequential
-// stream.
-//
-// A file or plain text (`image/png`, `text/plain`) is its own description, and
-// a media range (`*/*`) names no format to describe. A request body with no
-// schema is `untyped-input`'s; a response with neither description nor
-// anything said by its content, `response-substance`'s.
-//
-// Every operation, webhooks' and callbacks' included: a response is documented
-// for whoever reads it. A response HTTP gives no content (1xx, 204, 205, 304,
-// any to HEAD) is `bodyless-status`'s, whose fix is to remove the content, not
-// to describe it. A response written once under `components.responses` is
-// checked once, at the component, under the first status allowing content it
-// is used under.
 export const responseContentSchema = {
   id: 'response-content-schema',
   category: 'completeness',

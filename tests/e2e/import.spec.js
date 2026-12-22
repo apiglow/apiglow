@@ -1,6 +1,3 @@
-// Importing a request: a pasted cURL command, a picked Postman collection, and
-// the two answers that are not "here is your operation" — no match at all, and
-// a credential that has to go somewhere other than a header row.
 import { expect, test } from '@playwright/test'
 import { expectResponded, gotoApp, mockApi, send, tryIt } from './helpers.js'
 
@@ -26,8 +23,6 @@ test('a pasted cURL lands in the try-it of its operation, pre-filled', async ({ 
   -d '{"name":"Imported","status":"pending"}'`,
   )
 
-  // One candidate, named by its route: the reader sees what they are about to
-  // open before opening it.
   await expect(dialog(page)).toContainText('/pets')
   await dialog(page).getByRole('button', { name: 'Open in the try-it' }).click()
 
@@ -52,8 +47,6 @@ test('path and query values are read back out of the URL', async ({ page }) => {
   await expect(tryIt(page).getByLabel('petId', { exact: true })).toHaveValue('42')
 })
 
-// The point of the whole feature: the pasted token must be the one that leaves,
-// and it must not sit in a header row where it would look like a plain value.
 test('an imported bearer token becomes the credential of its scheme', async ({ page }) => {
   const calls = await mockApi(page)
   await gotoApp(page)
@@ -61,9 +54,6 @@ test('an imported bearer token becomes the credential of its scheme', async ({ p
   await dialog(page).getByRole('button', { name: 'Open in the try-it' }).click()
 
   await expect(page.locator('main h1')).toHaveText('List all pets')
-  // Through the scheme, not as an editable header row: the token is the value of
-  // `{{auth.bearerAuth}}` for this tab, and the injection summary is what shows
-  // it. The environment's own value is overridden without being overwritten.
   await expect(tryIt(page).getByLabel('Header value')).toHaveCount(0)
   await expect(tryIt(page)).toContainText('{{auth.bearerAuth}}')
   await expect(tryIt(page)).toContainText('Authorization: Bearer imported-token')
@@ -110,7 +100,6 @@ test('a Postman collection picked as a file offers its requests', async ({ page 
     })
 
   await expect(dialog(page)).toContainText('2 requests in this file')
-  // Collection variables are not silently turned into an environment.
   await expect(dialog(page)).toContainText('Collection variable baseUrl not imported')
 
   await dialog(page).locator('select').selectOption('1')

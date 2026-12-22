@@ -3,17 +3,6 @@ import { pointer } from './pointer.js'
 import { internalTarget, nodeAt } from './ref-pointer.js'
 import { isObject } from './value-check.js'
 
-// The headers that carry a deprecation on the wire — RFC 9745 `Deprecation`,
-// RFC 8594 `Sunset` — read off the document's Response Objects for the
-// deprecation rules (docs/audit.md §4.3).
-
-// Every Response Object of the document, each once (a `components.responses`
-// entry at the component, webhooks and callbacks included), with its headers
-// dereferenced and keyed by lower-case name — header names are
-// case-insensitive (RFC 9110 §5.1). A header is placed where its author fixes
-// it: under the response, or at the `components.headers` entry an internal
-// `$ref` points to. → { response, dataPath, headers: Map(name → { key, header,
-// dataPath }) }.
 export function* documentResponses(ctx) {
   for (const { type, node, dataPath } of ctx.objects) {
     if (type !== 'Response') continue
@@ -37,9 +26,6 @@ export function* documentResponses(ctx) {
   }
 }
 
-// The schema a Header describes its value with: `schema`, or the one of its
-// single `content` entry. → { schema, at }, `at` the path to it within the
-// Header, or null.
 export function headerSchemaSite(header) {
   if (isObject(header.schema)) return { schema: header.schema, at: ['schema'] }
   for (const [mediaType, media] of Object.entries(isObject(header.content) ? header.content : {})) {
@@ -54,11 +40,6 @@ export function headerSchema(header) {
   return headerSchemaSite(header)?.schema ?? null
 }
 
-// Every example value a Header gives, wherever it writes one: its own
-// `example` / `examples`, its `content` entry's, its schema's `example` /
-// `examples` list. An Example Object counts by its `value`, 3.2 `dataValue` or
-// `serializedValue` — for a header the last two are the same text. → [{ value,
-// at }], `at` the path to the value within the Header.
 export function headerExampleSites(header) {
   const sites = []
   const fromHolder = (holder, at) => {
@@ -94,9 +75,6 @@ export function headerExamples(header) {
   return headerExampleSites(header).map(({ value }) => value)
 }
 
-// The pointer of `at` (a path within the dereferenced Header) as the author
-// wrote it under `dataPath`: cut at the first `$ref` met in `source`, the
-// Header as written — what lies behind one is not written there.
 export function writtenPointer(source, dataPath, at) {
   let node = source
   for (const [index, segment] of at.entries()) {
@@ -108,17 +86,13 @@ export function writtenPointer(source, dataPath, at) {
   return `${dataPath}${pointer(...at)}`
 }
 
-// RFC 9651 §3.3.7 Date: `@` and an integer of at most 15 digits, seconds since
-// the epoch. → milliseconds, or null.
+// RFC 9651 §3.3.7 Date: `@`, then an integer of at most 15 digits.
 export function parseStructuredDate(value) {
   if (typeof value !== 'string') return null
   const match = /^@(-?\d{1,15})$/.exec(value)
   return match ? Number(match[1]) * 1000 : null
 }
 
-// RFC 9110 §5.6.7 IMF-fixdate, the only form a sender may generate
-// (`Sun, 06 Nov 1994 08:49:37 GMT`, case-sensitive). The weekday is not
-// cross-checked: an ordering only needs the instant. → milliseconds, or null.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const IMF_FIXDATE =
   /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/

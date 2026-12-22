@@ -1,7 +1,6 @@
 # Multi-spec — several OpenAPI schemas in one installation
 
-The functional source of truth for the multi-spec feature. Code
-comments reference the numbered sections below; renumber with care.
+The functional source of truth for the multi-spec feature.
 
 ## 1. Product model
 

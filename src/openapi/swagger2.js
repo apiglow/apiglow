@@ -1,48 +1,19 @@
-// Swagger 2.0 → OpenAPI 3.0.4, upstream of dereference and normalization.
-//
-// Rule 19: a document written against a version this app claims to read cannot
-// be "unsupported", and 2.0 diverges too far to absorb in `model.js` (rule 6).
-// It splits a request body across `consumes` and an `in: body` parameter,
-// addresses components under three root keys, and spells serialization with
-// `collectionFormat`. Converting the document once, before anything else sees
-// it, keeps every downstream module — model, audit, renderers, exports —
-// reading exactly one shape.
-//
-// The direction is always old → new (newest-wins): nothing here downgrades
-// anything. The converted document is also what the audit scores, and its
-// `openapi` field genuinely says 3.0.4 — so a 3.0 spelling inside it is
-// correct authoring, not a legacy one (`version-legacy` must stay silent).
-//
-// What the converter cannot express in 3.0 is marked with
-// `x-original-collection-format` rather than dropped: the
-// `conversion-approximation` audit rule turns those markers into findings, so
-// an approximation is visible to the reader instead of silent.
-
 import { unescapePointerToken } from '../scenarios/pointer.js'
 
 const TARGET_VERSION = '3.0.4'
 
-// The one legal value of the `swagger` field. Anything else claiming 2.x is a
-// document we have no conversion table for, and it keeps the
-// `unsupported-version` error.
 const SWAGGER_2_RE = /^2\.0(\.|$)/
 
 export function isSwagger2(doc) {
   return typeof doc?.swagger === 'string' && SWAGGER_2_RE.test(doc.swagger.trim())
 }
 
-// 2.0 has no `trace` and no `query`; `parameters` and `$ref` are handled apart.
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch']
 
 const URLENCODED = 'application/x-www-form-urlencoded'
 const MULTIPART = 'multipart/form-data'
-// `consumes` is optional in 2.0 and a body parameter still has to land under
-// some media type. JSON is what the overwhelming majority of such documents
-// meant, and it is what every other converter picks.
 const DEFAULT_MEDIA = 'application/json'
 
-// Root keys that moved under `components`, with the JSON-pointer prefix rewrite
-// each one implies.
 const COMPONENT_MOVES = [
   ['definitions', 'schemas'],
   ['parameters', 'parameters'],
@@ -52,9 +23,7 @@ const COMPONENT_MOVES = [
 export function convertSwagger2(doc) {
   const ctx = {
     root: doc,
-    // Two memos, not one: the same object is never both a Schema Object and
-    // something else, and a single memo would hand a plainly-copied node back
-    // where a schema conversion was due.
+    // Two memos: a single one could return a plain copy where a schema conversion is due.
     memo: new Map(),
     schemas: new Map(),
     consumes: mediaList(doc.consumes),
@@ -63,9 +32,6 @@ export function convertSwagger2(doc) {
 
   const out = { openapi: TARGET_VERSION }
   copyExtensions(doc, out, ctx)
-  // The trace of where the document comes from: `model.convertedFrom` surfaces
-  // it in the settings diagnostics, so a reader who wonders why the version
-  // reads 3.0.4 has the answer in the same block.
   out['x-converted-from'] = doc.swagger.trim()
   if (isObject(doc.info)) out.info = carry(doc.info, ctx)
   if (isObject(doc.externalDocs)) out.externalDocs = carry(doc.externalDocs, ctx)
@@ -79,13 +45,6 @@ export function convertSwagger2(doc) {
   return out
 }
 
-// `host` + `basePath` + `schemes` → one server per scheme. Only http(s) produce
-// a server: a `ws://` base is not something this app can send to, and a
-// document declaring nothing but websockets is better served by the relative
-// fallback than by a URL every request would fail against.
-//
-// No scheme at all but a host: protocol-relative, which is exactly what 2.0
-// meant ("same scheme the document was served with").
 function convertServers(schemes, doc) {
   const host = typeof doc.host === 'string' ? doc.host.trim() : ''
   const base = basePath(doc.basePath)
@@ -114,9 +73,6 @@ function convertPaths(paths, ctx) {
 function convertPathItem(raw, ctx) {
   const out = {}
   copyExtensions(raw, out, ctx)
-  // A Path Item `$ref` survives as one: pointing at another path item of the
-  // same (converted) document resolves fine, and an external one is a document
-  // this converter never sees.
   if (typeof raw.$ref === 'string') out.$ref = rewriteRef(raw.$ref)
   const shared = splitParameters(raw.parameters, ctx)
   if (shared.others.length) out.parameters = shared.others
@@ -131,9 +87,6 @@ function convertOperation(raw, shared, ctx) {
   const own = splitParameters(raw.parameters, ctx)
   const consumes = mediaList(raw.consumes) ?? ctx.consumes ?? []
   const produces = mediaList(raw.produces) ?? ctx.produces ?? []
-  // An operation declaring a body of its own replaces the path item's whole
-  // body declaration — mixing a shared `in: body` with an own `formData` would
-  // build a body out of two contradictory descriptions.
   const body = own.body || own.formData.length ? own : shared
 
   const out = {}
@@ -148,9 +101,6 @@ function convertOperation(raw, shared, ctx) {
   if (requestBody) out.requestBody = requestBody
   out.responses = convertResponses(raw.responses, produces, ctx)
   if (Array.isArray(raw.security)) out.security = carry(raw.security, ctx)
-  // Operation-level `schemes` override the root ones over that operation only,
-  // which is what 3.0's operation `servers` says. Without a `host` there is no
-  // scheme to override anything of: the servers would repeat the root's.
   if (Array.isArray(raw.schemes) && typeof ctx.root.host === 'string' && ctx.root.host.trim()) {
     const servers = convertServers(raw.schemes, ctx.root)
     if (servers.length) out.servers = servers
@@ -158,13 +108,6 @@ function convertOperation(raw, shared, ctx) {
   return out
 }
 
-// Splits a 2.0 parameter list into what stays a parameter and what becomes a
-// body. `in: body` / `in: formData` entries are resolved through an internal
-// `$ref` when they are one: 3.0 has no such parameter to reference, and the
-// media types the body needs come from the operation's own `consumes`. That is
-// the single place this converter follows a pointer itself — an external `$ref`
-// stays a reference and is classified as an ordinary parameter, the one
-// conversion this document cannot do alone.
 function splitParameters(list, ctx) {
   const out = { others: [], body: null, formData: [] }
   for (const entry of Array.isArray(list) ? list : []) {
@@ -194,7 +137,6 @@ function convertParameter(raw, ctx) {
   out.name = raw.name
   out.in = raw.in
   if (raw.description !== undefined) out.description = raw.description
-  // A path parameter is required by definition in both versions.
   if (raw.in === 'path' || raw.required === true) out.required = true
   if (raw.allowEmptyValue === true) out.allowEmptyValue = true
   const { style, explode, original } = serialization(raw)
@@ -205,14 +147,6 @@ function convertParameter(raw, ctx) {
   return out
 }
 
-// `collectionFormat` → `style` + `explode`. Only an array parameter has one,
-// and only `query`/`formData` reach the styles 3.0 defines for a delimiter:
-// `spaceDelimited` and `pipeDelimited` are query-only there, so the same
-// collection format in a path or a header has no 3.0 spelling at all. It is
-// marked as an approximation instead of silently becoming a comma.
-//
-// `csv` is 2.0's default and needs saying out loud in `query`, where 3.0's
-// default is the exploded form; in `path`/`header` both defaults already agree.
 function serialization(raw) {
   if (raw.type !== 'array') return {}
   const delimited = raw.in === 'query' || raw.in === 'formData'
@@ -227,13 +161,9 @@ function serialization(raw) {
   if (format === 'pipes') {
     return delimited ? { style: 'pipeDelimited', explode: false } : { original: format }
   }
-  // `tsv` — and anything unknown: 3.0 has no tab-delimited style, so the
-  // parameter falls back on the comma and says so.
   return delimited ? { style: 'form', explode: false, original: format } : { original: format }
 }
 
-// The validation keywords a 2.0 parameter, Items Object or response header
-// carries flat, lifted into the `schema` 3.0 expects.
 const FLAT_KEYS = [
   'type',
   'format',
@@ -252,8 +182,6 @@ const FLAT_KEYS = [
   'multipleOf',
 ]
 
-// Nested Items Objects are inline by spec, but a dereferenced `$ref` could have
-// made them cyclic — same bound as everywhere else (rule 7).
 const MAX_ITEMS_DEPTH = 10
 
 function flatSchema(raw, ctx, depth = 0) {
@@ -261,16 +189,12 @@ function flatSchema(raw, ctx, depth = 0) {
   for (const key of FLAT_KEYS) {
     if (raw[key] !== undefined) schema[key] = carry(raw[key], ctx)
   }
-  // `type: file` is 2.0's way of saying "bytes", in a form field or a file
-  // response alike; 3.0 says it with the binary format.
   if (raw.type === 'file') {
     schema.type = 'string'
     schema.format = 'binary'
   }
   if (isObject(raw.items) && depth < MAX_ITEMS_DEPTH) {
     schema.items = flatSchema(raw.items, ctx, depth + 1)
-    // An inner collection format has nowhere to go: 3.0 serializes a parameter
-    // with one style, for every level of nesting at once.
     const format = raw.items.collectionFormat
     if (typeof format === 'string' && format !== 'csv') {
       schema.items['x-original-collection-format'] = format
@@ -292,17 +216,10 @@ function convertBodyParameter(raw, consumes, ctx) {
   copyExtensions(raw, out, ctx)
   if (raw.description !== undefined) out.description = raw.description
   if (raw.required === true) out.required = true
-  // One entry per media type, all sharing the same schema OBJECT: normalization
-  // memoizes by identity, so the shared schema stays one node in the model
-  // instead of N copies of the same tree. The parameter's `name` is dropped —
-  // 3.0's request body has none, and 2.0's was never sent anywhere.
   out.content = Object.fromEntries(types.map((type) => [type, schema ? { schema } : {}]))
   return out
 }
 
-// `in: formData` parameters are properties of a form body. Which form: what
-// `consumes` says, and failing that the presence of a file — a file field can
-// only travel as multipart.
 function convertFormData(params, consumes, ctx) {
   const declared = consumes.filter((type) => type === MULTIPART || type === URLENCODED)
   const hasFile = params.some((param) => param.type === 'file')
@@ -332,9 +249,6 @@ function convertFormData(params, consumes, ctx) {
   })
   const shared = Object.keys(encoding).length ? encoding : undefined
   return compact({
-    // A form body with a required field is itself required: 2.0 said so per
-    // field, 3.0 says it once for the whole body and keeps `required` per
-    // property inside the schema.
     required: required.length ? true : undefined,
     content: Object.fromEntries(types.map((type) => [type, compact({ schema, encoding: shared })])),
   })
@@ -356,8 +270,6 @@ function convertResponses(raw, produces, ctx) {
 function convertResponse(raw, produces, ctx) {
   const out = {}
   copyExtensions(raw, out, ctx)
-  // `description` is required in both versions; the empty string keeps the
-  // converted document valid where the source forgot it.
   out.description = typeof raw.description === 'string' ? raw.description : ''
   const headers = convertHeaders(raw.headers, ctx)
   if (headers) out.headers = headers
@@ -366,9 +278,6 @@ function convertResponse(raw, produces, ctx) {
   return out
 }
 
-// A response body's media types come from `produces`, and 2.0's `examples` map
-// is keyed by media type too — an example for a type `produces` never mentioned
-// still gets its entry: the document does describe that body.
 function convertResponseContent(raw, produces, ctx) {
   const schema = isObject(raw.schema) ? carrySchema(raw.schema, ctx) : undefined
   const examples = isObject(raw.examples) ? raw.examples : {}
@@ -392,8 +301,6 @@ function convertHeaders(raw, ctx) {
       copyExtensions(header, out, ctx)
       if (header.description !== undefined) out.description = header.description
       out.schema = flatSchema(header, ctx)
-      // A response header is read, never serialized by this app, but the
-      // delimiter it announced is part of what the document says.
       const format = header.collectionFormat
       if (typeof format === 'string' && format !== 'csv') {
         out.schema['x-original-collection-format'] = format
@@ -403,14 +310,6 @@ function convertHeaders(raw, ctx) {
   )
 }
 
-// `definitions` / `parameters` / `responses` move under `components`, which is
-// what the document-wide `$ref` rewrite exists for.
-//
-// Two deliberate omissions. A root `parameters` entry that is a body or a form
-// field does NOT become a `components.parameters` entry — 3.0 has no such
-// parameter; those are inlined at each use site (see `splitParameters`), where
-// the operation's own `consumes` is known. And a shared `responses` entry is
-// converted with the ROOT `produces`, the only one a component can see.
 function convertComponents(doc, ctx) {
   const components = {}
   for (const [from, to] of COMPONENT_MOVES) {
@@ -436,8 +335,6 @@ function convertComponent(from, value, ctx) {
   return convertParameter(value, ctx)
 }
 
-// 2.0 declares one flow per scheme and names two of them differently; 3.0 keys
-// them under `flows` and renamed those two.
 const OAUTH_FLOWS = {
   implicit: 'implicit',
   password: 'password',
@@ -454,8 +351,6 @@ function convertSecurityScheme(raw, ctx) {
     return Object.assign(out, compact({ type: 'apiKey', name: raw.name, in: raw.in }))
   }
   if (raw.type !== 'oauth2') {
-    // An unknown type is carried verbatim: it is not ours to invent, and the
-    // audit's `security-scheme-declared` rule is the one that judges it.
     return Object.assign(out, carry(raw, ctx))
   }
   const name = OAUTH_FLOWS[raw.flow]
@@ -468,8 +363,6 @@ function convertSecurityScheme(raw, ctx) {
   return Object.assign(out, { type: 'oauth2', flows: name ? { [name]: flow } : {} })
 }
 
-// Schema Objects. 2.0's are draft-04 with three divergences worth converting;
-// everything else is already 3.0-legal and is copied through.
 function carrySchema(value, ctx) {
   if (Array.isArray(value)) return value.map((item) => carrySchema(item, ctx))
   if (!isObject(value)) return value
@@ -480,15 +373,9 @@ function carrySchema(value, ctx) {
     if (key === '$ref' && typeof item === 'string') {
       out.$ref = rewriteRef(item)
     } else if (key === 'discriminator') {
-      // 2.0's discriminator is the property NAME; 3.0 wraps it in an object,
-      // which is the shape the model's polymorphism support reads.
       if (typeof item === 'string') out.discriminator = { propertyName: item }
       else if (isObject(item)) out.discriminator = carry(item, ctx)
     } else if (key === 'x-nullable') {
-      // The de-facto 2.0 spelling of nullability, emitted by every generator of
-      // that era. Translated rather than kept: `nullable` is what 3.0 says, and
-      // the model turns it into `type: [..., 'null']` from there. Same
-      // newest-wins move as every other spelling in this converter.
       if (item === true) out.nullable = true
     } else if (SCHEMA_CHILDREN.has(key)) {
       out[key] = carrySchema(item, ctx)
@@ -509,14 +396,9 @@ function carrySchema(value, ctx) {
   return out
 }
 
-// Positions holding a schema (or a list of them) rather than data. `not` /
-// `oneOf` / `anyOf` are not in 2.0's subset, but documents carry them anyway and
-// dropping the conversion inside them would be worse than accepting them.
+// `not`, `oneOf` and `anyOf` are not in 2.0, but real documents carry them.
 const SCHEMA_CHILDREN = new Set(['items', 'allOf', 'anyOf', 'oneOf', 'not', 'additionalProperties'])
 
-// Deep copy of everything that is not schema-shaped, with the same `$ref`
-// rewrite and the same identity memo — the memo preserves sharing (and survives
-// the cycles an already-dereferenced document carries).
 function carry(value, ctx) {
   if (Array.isArray(value)) {
     if (ctx.memo.has(value)) return ctx.memo.get(value)
@@ -535,10 +417,6 @@ function carry(value, ctx) {
   return out
 }
 
-// `#/definitions/Pet` → `#/components/schemas/Pet`, and the two other moved
-// roots. Only a fragment-only pointer is rewritten: `other.json#/definitions/Pet`
-// points into a document this converter never touched, whose `definitions` are
-// still exactly where they were.
 function rewriteRef(ref) {
   if (!ref.startsWith('#/')) return ref
   for (const [from, to] of COMPONENT_MOVES) {

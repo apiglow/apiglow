@@ -14,11 +14,7 @@ import { serverVariables } from '../src/audit/rules/server-variables.js'
 import { loadInlineApiModel } from '../src/openapi/loader.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The structural rules of docs/audit.md §4.1 on paths, parameters and servers.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
-// Through the loader, for fixtures carrying a `$ref`: the rules read the
-// dereferenced document next to the source.
 const loaded = async (rule, document) =>
   runRule(rule, createAuditContext(await loadInlineApiModel(document)))
 const get = (extra = {}) => ({ get: { responses: okResponse, ...extra } })

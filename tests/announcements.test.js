@@ -122,7 +122,6 @@ describe('announcementKey', () => {
   it('is the same key in every language', () => {
     const map = { en: 'Maintenance', fr: 'Maintenance planifiée' }
     const key = announcementKey(entry({ text: map }))
-    // A key built from the sentence the reader saw would equal one of these.
     expect(key).not.toBe(announcementKey(entry({ text: map.en })))
     expect(key).not.toBe(announcementKey(entry({ text: map.fr })))
   })

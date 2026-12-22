@@ -2,24 +2,14 @@ import { duplicateScenario, normalizeScenario } from '../scenarios/model.js'
 import { StorageLimitError } from './errors.js'
 import { openDatabase, runTransaction } from './idb.js'
 
-// Local scenarios (docs/scenarios.md §4): dedicated IndexedDB database, not one more
-// store in `apidoc-history`. Opposite lifecycle — history purges by
-// retention, a scenario never evaporates.
-
 const DB_NAME = 'apidoc-scenarios'
 const DB_VERSION = 1
 const STORE = 'scenarios'
-// Bounded-storage policy (rule 13). Scenarios are user artifacts: eviction is
-// out of the question, so the cap is a hard refusal the UI reports. Per spec
-// and not global — a spec's scenarios are useless to another one, so one busy
-// API must not lock the others out.
 export const MAX_SCENARIOS_PER_SPEC = 200
 
 function openDb() {
   return openDatabase(DB_NAME, DB_VERSION, (db) => {
     if (db.objectStoreNames.contains(STORE)) return
-    // keyPath without autoIncrement: the id is built by the model (uuid), it
-    // must survive an export/import and a database change.
     const store = db.createObjectStore(STORE, { keyPath: 'id' })
     store.createIndex('specId', 'specId')
     store.createIndex('createdAt', 'createdAt')
@@ -31,9 +21,6 @@ export class ScenarioStore extends EventTarget {
   #specId
   #scoped
 
-  // Same multi-spec contract as `HistoryStore`: `specId` is written on each
-  // record, `scoped` filters the list. A scenario is only valid for its
-  // spec (opIds are only unique per spec, §9).
   constructor({ specId = 'default', scoped = false } = {}) {
     super()
     this.#specId = specId
@@ -60,8 +47,6 @@ export class ScenarioStore extends EventTarget {
         cursor.continue()
       }
     })
-    // Reading from a database is an untrusted input like any other (§2): the
-    // store shares an origin with the host page and is editable from devtools.
     return out.map((record) => this.#fromRecord(record)).filter(Boolean)
   }
 
@@ -78,8 +63,8 @@ export class ScenarioStore extends EventTarget {
 
   async add(scenario) {
     const now = Date.now()
-    // Count and write in the SAME transaction: a count read outside it could
-    // be stale by the time the write lands (two tabs, an import loop).
+    // Count and write share one transaction: a count read outside could be stale (two tabs, an
+    // import loop).
     let refused = false
     await this.#tx('readwrite', (store) => {
       const countReq = store.index('specId').count(this.#specId)
@@ -102,11 +87,7 @@ export class ScenarioStore extends EventTarget {
     return scenario.id
   }
 
-  // Full write: the view edits an entire scenario (steps included), not
-  // isolated fields. `createdAt` is preserved to keep nav order.
   async update(scenario) {
-    // Read and write in the SAME transaction: two round-trips just to
-    // preserve `createdAt`/`specId` is one too many.
     await this.#tx('readwrite', (store) => {
       const read = store.get(scenario.id)
       read.onsuccess = () => {
@@ -128,8 +109,6 @@ export class ScenarioStore extends EventTarget {
     this.#emit()
   }
 
-  // Whole store, every spec included — same contract as `HistoryStore.count()`:
-  // the settings inventory describes the browser, not the active spec.
   async count() {
     let total = 0
     await this.#tx('readonly', (store) => {
@@ -141,15 +120,11 @@ export class ScenarioStore extends EventTarget {
     return total
   }
 
-  // Only the settings panel's reset calls this: deleting every scenario is data
-  // loss, so it exists behind an explicit confirmation and nowhere else.
   async clear() {
     await this.#tx('readwrite', (store) => store.clear())
     this.#emit()
   }
 
-  // Editable local copy: this is the only editing path for a scenario provided
-  // by the config (§3).
   async duplicate(scenario, { name } = {}) {
     const copy = duplicateScenario(scenario, { name })
     await this.add(copy)

@@ -1,14 +1,5 @@
-// Inline SVG icon bodies: copies of each other, near-copies, and the
-// sizing idiom they use.
-//
-// Two groups, reported separately on purpose:
-//  - byte-identical bodies declared twice = duplication, plain debt;
-//  - same path `d` with different attributes = a design question (three
-//    checkmark weights may all be wanted). Never conflated.
 import { headline, read, section, walk } from './lib.mjs'
 
-// Every inline icon is a string literal starting with `<svg`, declared
-// either as a `const NAME =` or as a key of an icon map.
 const LITERAL = /(?:const\s+([A-Z0-9_]+)\s*=\s*|([\w$]+)\s*:\s*)?(['`])(<svg[\s\S]*?)\3/g
 
 const bodies = new Map()
@@ -33,7 +24,6 @@ for (const file of walk('src')) {
 const identical = [...bodies.values()].filter((where) => where.length > 1)
 const dupeCount = identical.reduce((n, where) => n + where.length - 1, 0)
 
-// Near-copies: same geometry, different attributes.
 const byPath = new Map()
 for (const [body, where] of bodies) {
   const key = [...body.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1]).join('|')

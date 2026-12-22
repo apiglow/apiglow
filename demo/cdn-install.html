@@ -1,15 +1,8 @@
 <!doctype html>
-<!-- Minimal page simulating the CDN install (docs/architecture.md §3, criterion 8): an
-     inline config + A SINGLE <script type="module"> pointing at the bundle
-     the way it would be published on an npm CDN. Served by `npm run preview:cdn`,
-     which does npm pack + extraction + serving the tarball under /npm/… -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- The public demo: what a visitor shares and what search engines see.
-         The install mechanics below are still exactly a customer's page —
-         one config, one script. -->
     <title>ApiGlow demo — interactive API docs with a real client inside</title>
     <meta
       name="description"
@@ -24,12 +17,9 @@
     <link rel="icon" href="/demo/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <!-- Not part of the install: the demo petstore API (/demo-api/…) is
-         answered in the browser by a service worker, which spares the demo a
-         backend and any CORS story. A real installation has none of this. -->
+    <!-- Not part of the install: a service worker answers the demo API (/demo-api/…).
+         A real installation has none of this. -->
     <script src="/demo/register-mock-sw.js"></script>
-    <!-- "daisybrand" in theme.custom is the showcase host-defined theme
-         (docs/custom-themes.md): the built-in dark rebranded, no rebuild. -->
     <script id="api-doc-config" type="application/json">
     {
       "openapi": {

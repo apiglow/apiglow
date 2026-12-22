@@ -72,7 +72,6 @@ describe('normalizeScenario', () => {
     )
     const fromConfig = normalizeScenario(rawScenario(), { source: 'config', id: 'onboarding' })
     expect(fromConfig.scenario).toMatchObject({ id: 'onboarding', source: 'config' })
-    // Two local scenarios without an id must not collide.
     const a = normalizeScenario(rawScenario()).scenario
     const b = normalizeScenario(rawScenario()).scenario
     expect(a.id).not.toBe(b.id)
@@ -110,7 +109,6 @@ describe('normalizeScenario', () => {
       }),
     )
     expect(scenario.steps[0].extract[0]).toMatchObject({ sensitive: true, persist: true })
-    // Without persistence, the value never leaves the run: nothing is forced.
     expect(scenario.steps[1].extract[0].sensitive).toBe(false)
   })
 
@@ -148,8 +146,6 @@ describe('normalizeScenario', () => {
     ])
   })
 
-  // Values the scenario carries for its own variables (§5.2), from Arazzo's
-  // workflow input defaults.
   it('keeps only the inputs a template could actually use', () => {
     const { scenario } = normalizeScenario(
       rawScenario({
@@ -166,7 +162,6 @@ describe('normalizeScenario', () => {
         steps: [{ opId: 'x' }],
       }),
     )
-    // Scalars become text — that is what interpolation substitutes.
     expect(scenario.inputs).toEqual({
       apiKey: 'demo',
       'auth.token': 'abc',
@@ -197,7 +192,6 @@ describe('normalizeScenario', () => {
             opId: 'x',
             extract: [
               { name: 'a', source: 'header', query: '$.id', pointer: '/ignored' },
-              // Being filled in: still a query row across a reload.
               { name: 'b', query: '' },
               { name: 'c', pointer: '/id' },
             ],
@@ -206,7 +200,6 @@ describe('normalizeScenario', () => {
       }),
     )
     expect(scenario.steps[0].extract).toEqual([
-      // A query only reads the body: `source` is not a choice beside it.
       { name: 'a', source: 'body', query: '$.id', persist: false, sensitive: false },
       { name: 'b', source: 'body', query: '', persist: false, sensitive: false },
       { name: 'c', source: 'body', pointer: '/id', persist: false, sensitive: false },
@@ -397,7 +390,6 @@ describe('scenario file', () => {
     expect(decoded.errors).toEqual([])
     expect(decoded.scenario.name).toBe('Onboarding')
     expect(decoded.scenario.steps).toHaveLength(2)
-    // A re-import must not overwrite the original scenario.
     expect(decoded.scenario.id).not.toBe(scenario.id)
   })
 

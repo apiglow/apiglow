@@ -1,8 +1,3 @@
-// `apiglow audit` as it is actually shipped (docs/audit.md §8): the built
-// `dist/cli.js` run the way a CI job runs it. tests/audit-cli.test.js covers
-// the command from the sources; only here does the bundle resolve its runtime
-// dependencies from node_modules and its catalogs from dist/i18n/, and only
-// here is the exit status a real process's.
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,8 +10,6 @@ const repo = fileURLToPath(new URL('../../', import.meta.url))
 const CLI = join(repo, 'dist/cli.js')
 const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8'))
 
-// → { stdout, stderr, code }, whatever the exit status: a failing check is an
-// outcome under test here, not an error.
 async function audit(...args) {
   try {
     const { stdout, stderr } = await exec('node', [CLI, 'audit', ...args], { cwd: repo })
@@ -45,8 +38,6 @@ test('exits 2 when it cannot run', async () => {
   expect(stderr).toMatch(/^apiglow audit: spec "default" could not be loaded/)
 })
 
-// The bundle reads a file its strict parser refuses through the reader shipped
-// next to it, dist/read-document.js, and reports on it rather than stopping.
 test('reports on a file no strict parser accepts, the error at its line', async () => {
   const { stdout, stderr, code } = await audit('tests/e2e/fixtures/e2e-api-duplicate-key.yaml')
   expect(code).toBe(1)
@@ -89,9 +80,6 @@ test('explains its rules from the bundle, in the shipped catalogs too', async ()
   expect(explained.stdout).toContain('Comment corriger')
 })
 
-// The skill file an agent installs to run the audit loop (docs/audit.md §8.5)
-// is part of the package: a skill the tarball does not carry is a dead link in
-// the docs.
 test('ships the agent skill in the package', async ({ request }) => {
   const skill = await request.get(`/npm/${pkg.name}@${pkg.version}/skills/apiglow-audit/SKILL.md`)
   expect(skill.status()).toBe(200)

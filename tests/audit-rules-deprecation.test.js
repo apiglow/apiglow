@@ -5,7 +5,6 @@ import { auditContext, doc, okResponse } from './audit-context.js'
 
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// One of each kind of deprecable element (docs/audit.md §4.3).
 const deprecatingDoc = () =>
   doc({
     paths: {
@@ -154,7 +153,6 @@ describe('deprecation-replacement', () => {
     ]) {
       expect(run(deprecationReplacement, link(header)).findings).toEqual([])
     }
-    // Pagination links answer nothing about the deprecation.
     const paginated = run(
       deprecationReplacement,
       link({
@@ -187,8 +185,6 @@ describe('deprecation-replacement', () => {
   it('checks the same elements the inventory walks', () => {
     const result = run(deprecationReplacement, deprecatingDoc())
     expect(result.checks).toBe(4)
-    // The operation says "instead", the property "Gone soon" does not, and
-    // neither the parameter nor the scheme says anything at all.
     expect(result.findings.map((finding) => finding.dataPath)).toEqual([
       '/paths/~1pets/get/parameters/0',
       '/components/schemas/Pet/properties/nickname',

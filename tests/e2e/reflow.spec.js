@@ -17,56 +17,16 @@ import {
 } from './helpers.js'
 import { encodeSetupLink } from '../../src/env/setup-link.js'
 
-// The two WCAG 2.1 AA criteria no scanner answers, because neither is a
-// question about the DOM as authored: axe judges the page it is handed, and
-// 1.4.10 and 1.4.12 both ask what happens to that page under a constraint
-// nobody designed it for — a 320 px viewport, and a reader's own stylesheet.
-//
-// Its own file rather than more cases in `a11y.spec.js`, for one mechanical
-// reason: the reflow half is stated as a viewport, `test.use()` applies per
-// file or per describe, and the axe sweep exists to measure the layouts the
-// five projects render. Dragging it to 320 px would stop it doing that.
-
-// --- the shared measurement -------------------------------------------------
-
-// A box that clips its own text loses whatever it cut: no scrollbar, no
-// ellipsis worth reading, nothing past the edge. Both criteria forbid that in
-// the same words ("without loss of information or functionality"), so the floor
-// below is the one budget they share — on the horizontal axis, where the app
-// truncates on purpose and the question is how much is left.
-//
-// Half. Under it the ellipsis is most of what is shown and the string stops
-// being identifiable, and it is the ratio that separated the real defects from
-// the deliberate truncations. Found: a step editor preview at 36 % of
-// `: "available" | "pending" | "sold"` — fixed in `scenario-step-editor.js`.
-// Kept: the doc's base-URL reminder at 74 %, which shrinks first by design so
-// the path beside it never does, and the send meter's `aria-hidden` telemetry
-// at 90 %, whose figures are spelled out in the response header next to it.
 const MIN_SHOWN = 0.5
 
-// Losing a pixel is rounding, not clipping: a `border` on a percentage-sized
-// box lands between device pixels and `scrollWidth` rounds up where
-// `clientWidth` rounds down.
+// Rounding, not clipping: between device pixels, `scrollWidth` rounds up where `clientWidth`
+// rounds down.
 const ROUNDING_PX = 1
 
-// What 1.4.10 exempts: "content requiring two-dimensional layout for usage or
-// meaning". That set is named here rather than guessed — it is exactly what
-// `scrollBlock()` marks, `.api-scrollport` (§12): code blocks, header dumps,
-// request and response bodies, the setup dialog's variable table. The previous
-// a11y work is what makes the exemption honest: those blocks carry a declared
-// tab stop, so what sits past their edge is reachable without a pointer.
-//
-// The exemption is about the block's own overflow and never its container's. A
-// scrollport whose box is wider than the column holding it still pushes the
-// page sideways, and the assertion below still sees it, because it is measured
-// on the ancestor.
 const SCROLLPORT = '.api-scrollport'
 
-// Nothing is measured mid-transition. daisyUI opens a collapse by animating
-// `grid-template-rows` from 0, so a row caught in flight reports 5 % of its
-// content clipped away and says so on a different run every time. The deadline
-// is not a formality — a looping animation never resolves, and neither does one
-// the compositor never started.
+// A daisyUI collapse caught while opening reports its content as clipped. The deadline covers
+// animations that never finish.
 const SETTLE_MS = 800
 
 function settle(page) {
@@ -79,21 +39,11 @@ function settle(page) {
   }, SETTLE_MS)
 }
 
-// Measured on every element that clips, in one page call. `x` and `y` are the
-// fraction of the content that survives on each axis; 1 means nothing was cut.
-// Kept apart rather than reduced to a worst case, because the two axes are not
-// the same event: horizontal clipping is what a deliberate `truncate` does for
-// a living, vertical clipping is a box that ran out of the height someone
-// assumed for it.
 function clipReport(page) {
   return page.evaluate(() => {
     const report = []
     for (const node of document.querySelectorAll('body *')) {
-      // A form field is not a clipping box: its value scrolls with the caret,
-      // and the whole of it is one selection away.
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName)) continue
-      // `sr-only` IS a 1 px clipping box — that is the technique. Measuring it
-      // would report the whole visually-hidden layer as lost content.
       if (node.closest('.sr-only')) continue
       const style = getComputedStyle(node)
       if (style.display === 'none' || style.visibility === 'hidden') continue
@@ -107,8 +57,6 @@ function clipReport(page) {
       const ratio = (clips, client, scroll) =>
         clips && scroll ? Math.round((100 * client) / scroll) / 100 : 1
       report.push({
-        // Identity across a restyle: the classes and the text, never the
-        // measurements — those are what the second pass compares.
         id: `${node.tagName.toLowerCase()}.${node.className.toString().split(' ').slice(0, 3).join('.')} :: ${node.textContent.trim().slice(0, 40).replace(/\s+/g, ' ')}`,
         x: ratio(clipsX, node.clientWidth, node.scrollWidth),
         y: ratio(clipsY, node.clientHeight, node.scrollHeight),
@@ -118,36 +66,17 @@ function clipReport(page) {
   })
 }
 
-// --- 1.4.10 Reflow ----------------------------------------------------------
-
 test.describe('reflow at 320 px', () => {
-  // 320 CSS px is the criterion's own arithmetic: a 1280 px window at 400 %
-  // zoom. The height is not part of it — 800 keeps the surfaces below within
-  // one screenful of vertical scrolling, which is the direction the criterion
-  // allows.
   test.use({ viewport: { width: 320, height: 800 } })
 
-  // The sweeps land on the pair whatever theme the fixture declares: it is what
-  // the default install shows, and a stock daisyUI theme paints its own
-  // paddings for nothing.
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem('apidoc:theme', JSON.stringify('apiglow'))
     })
   })
 
-  // `<main>` plus whatever panel or dialog is open: those are the scrollports a
-  // reader is put inside at 320 px, and each has to hold its own width.
-  // `<html>` is not one of them and asserting on it would be asserting nothing
-  // — the shell is an `h-screen` column whose content scrolls inside it, so the
-  // document itself never grows, and the off-canvas panels are `position:
-  // fixed` on top of everything.
   const REGIONS = 'main, header, .modal-box, aside.api-offcanvas.is-open'
 
-  // Every element whose right edge sits past the region's, minus the ones a
-  // nested scroll container already owns — those scroll in one dimension inside
-  // a box that does not, which is what the criterion asks for. Collected so a
-  // failure names the offender instead of quoting a delta.
   async function overflowReport(page, selector) {
     return page.$$eval(
       selector,
@@ -181,8 +110,6 @@ test.describe('reflow at 320 px', () => {
     )
   }
 
-  // Both halves of the criterion at once: nothing scrolls sideways, and nothing
-  // that fits did so by throwing its text away.
   async function expectReflows(page) {
     await settle(page)
     const regions = await overflowReport(page, REGIONS)
@@ -211,9 +138,6 @@ test.describe('reflow at 320 px', () => {
     await expectReflows(page)
   })
 
-  // The history with one entry open, not the empty dialog: what this criterion
-  // is about there is the request line, the header dump and the body, which are
-  // the widest text the app ever lays out.
   test('the history and settings dialogs hold 320 px', async ({ page }) => {
     await mockApi(page)
     await gotoApp(page, '#/op/listPets')
@@ -221,8 +145,6 @@ test.describe('reflow at 320 px', () => {
     await expectResponded(page)
     await openHistory(page)
     const entry = page.locator('request-history-list .collapse').first()
-    // daisyUI's collapse is driven by a bare checkbox stretched over the row;
-    // the title is not the control.
     await entry.locator('input[type="checkbox"]').first().check()
     await expect(entry.locator('.api-scrollport').first()).toBeVisible()
     await expectReflows(page)
@@ -254,8 +176,6 @@ test.describe('reflow at 320 px', () => {
     await expect(page.locator('api-scenario-view li[data-step-id]').first()).toBeVisible()
     await expectReflows(page)
 
-    // The editor is offered on local scenarios only, so it is reached the way a
-    // user reaches it: capture a request into a new one, which opens it.
     await clickNavOp(page, 'getPet')
     await openTryItIfMobile(page)
     await panelField(page, 'petId').fill('42')
@@ -272,9 +192,6 @@ test.describe('reflow at 320 px', () => {
     await expectReflows(page)
   })
 
-  // The import dialog with a parsed command on screen, and the builder half of
-  // the setup link — a form built by hand, i.e. the one place where a row can
-  // be laid out wider than the box that holds it.
   test('the import dialog and the setup link builder hold 320 px', async ({ page }) => {
     await gotoApp(page)
     await page.getByRole('button', { name: 'Import a request' }).click()
@@ -290,8 +207,6 @@ test.describe('reflow at 320 px', () => {
     await expectReflows(page)
   })
 
-  // The other half: the preview a stranger's link opens, whose variable table
-  // is the one table the app lays out itself rather than receiving as Markdown.
   test('the setup link preview holds 320 px', async ({ page }) => {
     const encoded = encodeSetupLink({
       name: 'Staging',
@@ -319,13 +234,6 @@ test.describe('reflow at 320 px', () => {
   })
 })
 
-// --- 1.4.12 Text spacing ----------------------------------------------------
-
-// The criterion's four values, verbatim, and in the form the WCAG working
-// group's own bookmarklet applies them: a user stylesheet is a blunt
-// instrument, so it lands on `*` rather than on the elements we would have
-// chosen. Not run at 320 px — the criterion says nothing about width, and
-// stacking both constraints would measure a case neither of them describes.
 const TEXT_SPACING = `
   * {
     line-height: 1.5 !important;
@@ -342,31 +250,10 @@ test.describe('text spacing', () => {
     })
   })
 
-  // Measured as a difference, which is what the criterion actually asks: not
-  // "does anything clip" — plenty does, on purpose — but "does overriding the
-  // spacing cost the reader something it did not cost before". And measured per
-  // axis, because the two say different things.
-  //
-  // **Vertically, any new clipping fails.** That is the criterion's own subject:
-  // `line-height` and the paragraph margin push text down, and a box sized for
-  // the height someone assumed swallows the difference silently. Every
-  // height-capped cartouche in the app pairs its `max-h-*` with an
-  // `overflow-auto` — the history bodies, the step editor's key list, the
-  // palette results, the response panes — so the answer is "it scrolls", and
-  // this is what holds the next one to it.
-  //
-  // **Horizontally, only a fall under the floor fails.** `letter-spacing` and
-  // `word-spacing` widen every line by a few per cent, and a box that truncates
-  // on purpose absorbs exactly that: the doc's base-URL reminder goes from whole
-  // to 86 % on the widest mobile project, by the `shrink-[9999]` rule that keeps
-  // the path intact beside it. Failing on that would be failing a design for
-  // doing its job.
   async function expectSpacingSurvives(page) {
     await settle(page)
     const before = new Map((await clipReport(page)).map((c) => [c.id, c]))
     await page.addStyleTag({ content: TEXT_SPACING })
-    // The override changes no layout the app animates itself; one frame is all
-    // the engine needs to have reflowed.
     await page.evaluate(() => new Promise(requestAnimationFrame))
     const lost = (await clipReport(page))
       .filter((c) => {
@@ -392,11 +279,6 @@ test.describe('text spacing', () => {
     await expectSpacingSurvives(page)
   })
 
-  // The height-constrained cartouches, which are where a line-height override
-  // lands hardest: the history's request and response bodies (`max-h-60`) and
-  // the step editor's key list (`max-h-72`). Both pair their cap with
-  // `overflow-auto`, which is what makes the answer "it scrolls" rather than
-  // "it is cut" — and that is the property this asserts.
   test('the history bodies survive the reader stylesheet', async ({ page }) => {
     await mockApi(page)
     await gotoApp(page, '#/op/listPets')
@@ -422,9 +304,6 @@ test.describe('text spacing', () => {
     await expectSpacingSurvives(page)
   })
 
-  // Prose is the criterion's own subject: paragraphs, lists, headings, tables
-  // and fences, all of them laid out by the Markdown renderer rather than by a
-  // component that knew its content.
   test('a docs page survives the reader stylesheet', async ({ page }) => {
     await gotoFixture(page, '/tests/e2e/fixtures/app-docs.html#/docs/getting-started')
     await expect(page.locator('main h1')).toBeVisible()

@@ -14,10 +14,6 @@ import { toAuditRuleText, toAuditText } from '../src/export/audit-text.js'
 import { operationIdPresent } from '../src/audit/rules/operation-id-present.js'
 import { loadInlineApiModel } from '../src/openapi/loader.js'
 
-// Markdown export of the audit report (docs/audit.md §5). The synthetic report
-// below is what pins the format — it carries every case the generator branches
-// on, which no real schema is guaranteed to produce at once.
-
 const REPORT = {
   openapi: '3.1.0',
   api: {
@@ -87,8 +83,6 @@ const REPORT = {
 
 const PETSTORE = new URL('../demo/schemas/petstore.json', import.meta.url)
 
-// The moment the report is handed over is an argument, not a call to the clock:
-// that is what keeps the generator snapshot-testable.
 const AT = new Date(2026, 7, 5, 19, 42, 7)
 
 describe('audit Markdown export', () => {
@@ -116,13 +110,9 @@ describe('audit Markdown export', () => {
     }
     const markdown = toAuditMarkdown(perfect, { at: AT })
     expect(markdown).toMatchSnapshot()
-    // No API title given: the heading stays the report's own, no dangling dash.
     expect(markdown.split('\n')[0]).toBe('# Schema audit')
   })
 
-  // A pasted report outlives the schema it graded: the stamp is what tells a
-  // reader finding it in a ticket whether it still describes anything. Local
-  // time, since it answers "when did I run this", not "when did this happen".
   it('stamps the moment it was handed over, to the second', () => {
     const markdown = toAuditMarkdown(REPORT, { at: new Date(2026, 0, 9, 4, 5, 6) })
     expect(markdown).toContain('Generated on 2026-01-09 04:05:06')
@@ -132,22 +122,14 @@ describe('audit Markdown export', () => {
     expect(toAuditMarkdown(REPORT)).toMatch(/Generated on \d{4}-\d\d-\d\d \d\d:\d\d:\d\d/)
   })
 
-  // The generator resolves `audit.rule.{id}.message` / `.why` for whatever the
-  // engine emits: a rule shipped without its two English strings shows up here
-  // as a leaked key, on a document that exercises the whole ruleset.
   it('resolves every rule string the demo petstore produces', async () => {
     const input = await loadInlineApiModel(JSON.parse(readFileSync(PETSTORE, 'utf8')))
     const markdown = toAuditMarkdown(auditSchema(input), { at: AT })
     expect(markdown).not.toMatch(/audit\.(rule|category|severity)\./)
-    // The heading names the audited API, which the report itself carries: the
-    // caller passes nothing beyond the report.
     expect(markdown).toContain('# Schema audit — Petstore (demo)')
   })
 })
 
-// The console report of `apiglow audit` (docs/audit.md §8), from the same
-// synthetic report: what differs from the Markdown is the folding, so that is
-// what the tests below look at.
 describe('audit console report', () => {
   it('renders grade, scores and findings folded by rule', () => {
     expect(toAuditText(REPORT)).toMatchSnapshot()
@@ -217,9 +199,6 @@ describe('audit console report', () => {
   })
 })
 
-// The JSON contract of `apiglow audit` (docs/audit.md §8.1), from the same
-// synthetic report, fingerprinted the way the CLI does it with a readable
-// stand-in for the hash.
 describe('audit JSON report', () => {
   const readable = (identity) => identity.replaceAll('\u0000', '|')
   const json = (report, options = {}) =>
@@ -241,8 +220,8 @@ describe('audit JSON report', () => {
 
   it('declares its format and version, and carries the rule texts once', () => {
     const report = json(REPORT)
-    // Literals, not the module's constants: the contract is the string a
-    // consumer matches, and a constant renamed in passing must fail here.
+    // Literals, not the module's constants: consumers match these strings, so a renamed constant
+    // must fail here.
     expect(report).toMatchObject({ format: 'apiglow-audit-report', version: 1, passed: true })
     expect(report).toMatchSnapshot()
   })
@@ -253,7 +232,6 @@ describe('audit JSON report', () => {
   })
 })
 
-// The rule set itself, before any run (`--explain`, `--list-rules`).
 describe('audit rule descriptions', () => {
   it('explains one rule: its texts and severity', () => {
     expect(toAuditRuleText(operationIdPresent)).toMatchSnapshot()
@@ -268,8 +246,6 @@ describe('audit rule descriptions', () => {
   })
 })
 
-// The CI platforms' own formats (docs/audit.md §8.4), from the same synthetic
-// report, placed and fingerprinted the way the CLI hands it over.
 describe('audit reports for CI platforms', () => {
   const placed = {
     ...REPORT,
@@ -296,7 +272,6 @@ describe('audit reports for CI platforms', () => {
     expect(sarif).toMatchSnapshot()
     const [run] = sarif.runs
     expect(run.automationDetails.id).toBe('apiglow-audit/default/')
-    // New before known: the baseline's findings never take a regression's place.
     expect(run.results.map((r) => [r.ruleId, r.baselineState])).toEqual([
       ['duplicate-operation-id', 'new'],
       ['operation-tagged', 'new'],
@@ -345,7 +320,6 @@ describe('audit reports for CI platforms', () => {
     const lines = toAuditAnnotations([{ id: 'default', source: 'x', report }])
       .trimEnd()
       .split('\n')
-    // Nine finding notices and the summary: GitHub shows ten notices per step.
     expect(lines).toHaveLength(10)
     expect(lines.slice(0, 6).every((line) => /\/n\/([6-9]|1[01])/.test(line))).toBe(true)
     expect(lines.at(-1)).toBe(

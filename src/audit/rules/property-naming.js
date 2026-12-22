@@ -1,9 +1,6 @@
 import { checkNaming } from '../casing.js'
 import { pointer } from '../pointer.js'
 
-// Property names are the payload's keys: a consumer that has to remember which
-// endpoint spells it `createdAt` and which one `created_at` writes a mapping
-// layer, and gets it wrong once.
 export const propertyNaming = {
   id: 'property-naming',
   category: 'consistency',

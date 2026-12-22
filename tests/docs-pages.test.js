@@ -12,15 +12,9 @@ import {
   resolveI18n,
 } from '../src/docs/pages.js'
 
-// One resolved arrangement feeds every consumer, so the assertions below go
-// through it rather than through a per-consumer shortcut.
 const outline = (entries, lang = 'en') => resolveDocsOutline(entries, lang)
 const homeSlug = (entries) =>
   flattenDocsOutline(resolveDocsOutline(entries)).find((page) => page.home)?.slug ?? null
-
-// docs/docs-pages.md §2: the config model of the prose side. Everything here
-// is pure — the manifest FETCH lives in the shell, the shape it yields is
-// checked below like any inline array.
 
 const page = (slug, extra = {}) => ({ slug, url: `/docs/${slug}.md`, ...extra })
 
@@ -90,8 +84,6 @@ describe('normalizeDocsPages', () => {
     expect(entry.kind).toBe('page')
   })
 
-  // §4.5: the timeline opt-in rides the entry, and an unknown kind is flagged
-  // rather than silently honoured — the same stance as `format`.
   it('reads kind: "changelog" and flags any other kind', () => {
     const warnings = []
     const entries = normalizeDocsPages(
@@ -282,12 +274,9 @@ describe('flattening', () => {
 
   it('resolves a url through the fallback chain rather than dropping the page', () => {
     const resolved = outline(normalizeDocsPages([{ slug: 'partial', url: { fr: '/fr.md' } }]))
-    // The `en` map key is missing, but the fallback chain still finds a file.
     expect(resolved.map((p) => p.url)).toEqual(['/fr.md'])
   })
 
-  // The nav and the exports read this same tree (§7): a group carries the two
-  // fields only the nav uses, and an empty one is not rendered by either.
   it('carries group identity and collapsed state, and drops empty groups', () => {
     const resolved = outline(
       normalizeDocsPages([
@@ -330,8 +319,6 @@ describe('nav zone (§2.7)', () => {
     ])
   })
 
-  // The outline IS the nav order, so a page declared first but placed below
-  // the reference is read last — by the pager, by the exports, by everything.
   it('orders the outline top zone first, declaration order within each', () => {
     const resolved = outline(
       normalizeDocsPages([
@@ -367,8 +354,6 @@ describe('nav zone (§2.7)', () => {
     ])
   })
 
-  // A spec override replaces the root entry whole (§2.5), zone included: that
-  // is how one spec can push a shared page down without moving it elsewhere.
   it('takes the zone from the overriding spec entry', () => {
     const merged = mergeDocsPages([page('changelog')], [page('changelog', { nav: 'bottom' })])
     expect(outline(merged)[0].nav).toBe('bottom')
@@ -407,8 +392,6 @@ describe('format selection (§4.1)', () => {
   })
 })
 
-// §2.6: prose carried by the host page, for an installation that cannot serve
-// files next to index.html — a doc behind a login, an app serving one route.
 describe('inline page bodies (§2.6)', () => {
   it('accepts a body in the config and one held by the host page', () => {
     const entries = normalizeDocsPages([
@@ -425,8 +408,6 @@ describe('inline page bodies (§2.6)', () => {
     const [entry] = normalizeDocsPages([
       { slug: 'g', content: '# Carried', contentId: 'doc-g', url: '/docs/g.md' },
     ])
-    // All three survive normalization — the loader is what applies the order,
-    // and a page keeping its url stays exportable as a link.
     expect(entry).toMatchObject({ content: '# Carried', contentId: 'doc-g', url: '/docs/g.md' })
   })
 
@@ -447,7 +428,6 @@ describe('inline page bodies (§2.6)', () => {
       { slug: 'g', content: { en: '# Guide', fr: '# Le guide' }, contentId: { fr: 'doc-fr' } },
     ])
     expect(outline(entries, 'fr')[0]).toMatchObject({ content: '# Le guide', contentId: 'doc-fr' })
-    // No `en` key on contentId: the fallback chain finds the only one declared.
     expect(outline(entries, 'en')[0]).toMatchObject({ content: '# Guide', contentId: 'doc-fr' })
   })
 
@@ -471,8 +451,6 @@ describe('inline page bodies (§2.6)', () => {
   })
 })
 
-// Prose written inside an HTML page arrives indented by the markup around it,
-// and four leading spaces are a markdown code block.
 describe('dedenting a carried body', () => {
   it('removes the common indentation and keeps the relative one', () => {
     const source = ['', '      # Title', '', '      - one', '        - nested', '      '].join('\n')

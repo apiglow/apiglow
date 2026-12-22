@@ -60,9 +60,8 @@ export function header({
   tools = [],
   appMenu = null,
 }) {
-  // Zero basis: a flex line breaks on the basis, so at its own width the brand
-  // would wrap instead of truncating. The grid gives it a floor (logo and version)
-  // that flex cannot: a nowrap name's min-content width is the whole name.
+  // Zero basis so the brand truncates instead of wrapping; grid because flex cannot floor it at
+  // logo and version (nowrap min-content is the full name).
   const multiSpec = specTitle !== null
   const titleApart = multiSpec && specTitle.trim() !== String(branding.productName).trim()
   const brand = el(

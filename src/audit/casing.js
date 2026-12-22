@@ -1,14 +1,5 @@
-// Naming conventions for the consistency rules (docs/audit.md §4.4). Nothing
-// here prefers a convention: the document's own dominant style is the
-// reference, and only the outliers are findings.
-
-// A single lowercase word (`id`, `status`) is valid camelCase, snake_case and
-// kebab-case at once: it votes for no convention and can never be an outlier.
 export const AMBIGUOUS = 'ambiguous'
 
-// → a style name, AMBIGUOUS, or null when the name follows no convention this
-// rule can compare (mixed separators, leading underscore, dots…). Both mean
-// "no verdict"; only the style names are counted.
 export function nameStyle(name) {
   if (typeof name !== 'string' || !name) return null
   if (/^[a-z][a-z0-9]*$/.test(name)) return AMBIGUOUS
@@ -20,8 +11,6 @@ export function nameStyle(name) {
   return null
 }
 
-// Below this many classified names, "the document's convention" is a guess, and
-// flagging the minority of a population of three is noise.
 const MIN_POPULATION = 4
 
 export function dominantStyle(styles) {
@@ -32,8 +21,7 @@ export function dominantStyle(styles) {
   }
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
   if (total < MIN_POPULATION) return null
-  // Ties broken alphabetically rather than by insertion order: the report must
-  // not depend on which operation the walk happened to reach first.
+  // Sorted so that a tie does not depend on the order the operations are walked in.
   let best = null
   for (const [style, count] of [...counts].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!best || count > best.count) best = { style, count }
@@ -41,9 +29,6 @@ export function dominantStyle(styles) {
   return best.style
 }
 
-// One check per DISTINCT name: a parameter named `petId` in twenty operations is
-// one naming decision, not twenty. `entries` is [{ name, target }] in document
-// order, so the finding lands on the first place the name is declared.
 export function checkNaming(check, entries) {
   const targets = new Map()
   for (const { name, target } of entries) if (!targets.has(name)) targets.set(name, target)

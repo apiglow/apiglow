@@ -1,16 +1,6 @@
 import { placeOf } from '../locate.js'
 import { pointer } from '../pointer.js'
 
-// An example whose whole value is `{ "$ref": "…" }`. An example is data, and a
-// `$ref` inside data is data too — the loader leaves it as written, so this
-// documentation shows the literal object, and the try-it prefills it as the
-// body to send. The author almost always meant a reference to a shared
-// example: that `$ref` belongs on the Example Object itself, as an entry of an
-// `examples` map (`examples: { pet: { $ref: '#/components/examples/Pet' } }`).
-//
-// Only a value that is exactly one `$ref` string: an example that merely
-// contains `$ref` keys deeper down is a payload about JSON Schemas, and
-// legitimate. Read on the source, where each example sits once.
 export const exampleHasRef = {
   id: 'example-has-ref',
   category: 'correctness',

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CI_PLATFORMS, CI_RUNNERS, toCiSnippet } from '../src/export/ci.js'
 
-// One workflow, one required input, one input carrying its own default — the
-// three things a job has to get right: which workflow it runs, what it must be
-// given, and what it must not ask for.
 const document = {
   arazzo: '1.1.0',
   info: { title: 'Create a payment', version: '1.0.0' },
@@ -39,8 +36,6 @@ describe('CI hand-off', () => {
     }
   })
 
-  // Rule 12, and the one thing this whole panel is not allowed to get wrong: a
-  // job travels as a file in a repository, and a value in it is a leak.
   it('emits input names wired to the CI secret store, never a value', () => {
     for (const runner of CI_RUNNERS) {
       for (const platform of CI_PLATFORMS) {
@@ -52,7 +47,6 @@ describe('CI hand-off', () => {
         expect(secrets).toEqual([{ input: 'auth.token', env: 'AUTH_TOKEN' }])
         expect(snippet).toContain('AUTH_TOKEN')
         expect(snippet).toContain('$AUTH_TOKEN')
-        // The input the document provides itself is not one the caller must.
         expect(snippet).not.toContain('EUR')
         expect(snippet).not.toContain('currency')
       }
@@ -85,9 +79,6 @@ describe('CI hand-off', () => {
     expect(toCiSnippet(doc, base).secrets).toEqual([{ input: 'region', env: 'REGION' }])
   })
 
-  // The revision each project's own documentation claims is the only support
-  // check that is not a guess: Respect states 1.0.1, and everything 1.1
-  // introduced is named one line at a time.
   it('names the gap between the document revision and the runner', () => {
     const respect = CI_RUNNERS.find((runner) => runner.arazzo)
     const { warnings } = toCiSnippet(withSelectorOutput(), { ...base, runnerId: respect.id })
@@ -116,8 +107,6 @@ describe('CI hand-off', () => {
     expect(toCiSnippet(older, { ...base, runnerId: respect.id }).warnings).toEqual([])
   })
 
-  // A declared Arazzo document is checked as it stands: it may say more than
-  // this documentation executes, and more than the runner does.
   it('says when the document was written by its own author', () => {
     expect(toCiSnippet(document, { ...base, authored: true }).warnings).toContainEqual({
       code: 'authored',
@@ -135,20 +124,14 @@ describe('CI hand-off', () => {
     const direct = toCiSnippet(many, { ...base, scenarioId: 'create-then-read' })
     expect(direct.workflowId).toBe('create-then-read')
     expect(direct.warnings).not.toContainEqual(expect.objectContaining({ code: 'workflowGuessed' }))
-    // The loader prefixes an id claimed twice with the entry that declared it.
     expect(toCiSnippet(many, { ...base, scenarioId: 'pets.create-then-read' }).workflowId).toBe(
       'create-then-read',
     )
-    // An id derived rather than claimed: the job runs the first workflow, and
-    // the panel says so instead of running a workflow nobody asked for silently.
     const guessed = toCiSnippet(many, { ...base, scenarioId: 'pets-2' })
     expect(guessed.workflowId).toBe('list-pets')
     expect(guessed.warnings).toContainEqual({ code: 'workflowGuessed', workflowId: 'list-pets' })
   })
 
-  // The single-source case (docs/scenario-handoff.md §4): the file the author
-  // owns is the file the job fetches, so nothing is committed and nothing has
-  // to be kept in step.
   it('fetches the served document instead of a copy, keeping its extension', () => {
     const served = toCiSnippet(document, {
       ...base,
@@ -158,7 +141,6 @@ describe('CI hand-off', () => {
       "curl -fsSL 'https://docs.example.com/flows.arazzo.yaml' -o scenario.arazzo.yaml",
     )
     expect(served.snippet).toContain('scenario.arazzo.yaml')
-    // Nothing of the repository is read: there is no checkout at all.
     expect(served.snippet).not.toContain('actions/checkout')
     expect(
       toCiSnippet(document, { ...base, url: 'https://docs.example.com/flows' }).snippet,
@@ -179,8 +161,6 @@ describe('CI hand-off', () => {
     )
   })
 
-  // A GitHub job id starts with a letter or an underscore; a scenario name is
-  // free text and slugifies to whatever it slugifies to.
   it('keeps the job id valid whatever the scenario is called', () => {
     expect(toCiSnippet(document, { ...base, name: '2FA login' }).snippet).toContain(
       '  run-2fa-login:',

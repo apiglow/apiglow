@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isXmlMedia, xmlSample } from '../src/openapi/sample-xml.js'
 
-// `xmlSample` had no test file of its own: it was exercised only where an XML
-// construct happened to appear in the request-fidelity fixture, and a snapshot
-// froze the whole document rather than the rules that built it. Here every rule
-// of the XML Object gets a case built from a normalized node directly — the
-// same input `model.js` produces, minus the fixture's incidental shape.
-
 const leaf = (value, xml) => ({ kind: 'primitive', type: 'string', examples: [value], xml })
 const bare = (schema) => xmlSample(schema, { declaration: false })
 
@@ -67,8 +61,6 @@ describe('nodeType', () => {
       xml: { name: 'note' },
       properties: [{ name: 'body', schema: leaf('a]]>b', { nodeType: 'cdata' }) }],
     })
-    // The payload keeps its bytes; only the section is cut so the terminator
-    // cannot end it early.
     expect(nested).toContain('<![CDATA[a]]]]><![CDATA[>b]]>')
   })
 })
@@ -159,8 +151,6 @@ describe('arrays', () => {
       items: { kind: 'object', circular: true, properties: [] },
     }
     expect(bare(empty)).toBe('<tags />')
-    // Unwrapped, the same emptiness leaves no trace: there is no element of
-    // its own to stand for the array.
     expect(bare({ ...empty, xml: { name: 'tags' } })).toBe('')
   })
 })
@@ -227,7 +217,6 @@ describe('bounds and directions', () => {
         ? leaf('bottom')
         : { kind: 'object', properties: [{ name: `l${level}`, schema: deep(level - 1) }] }
     const out = bare(deep(6))
-    // Bounded: the deepest levels are omitted rather than rendered.
     expect(out).not.toContain('bottom')
     expect(out.split('\n').length).toBeLessThan(10)
   })

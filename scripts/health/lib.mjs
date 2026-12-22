@@ -1,8 +1,3 @@
-// Shared plumbing for the `health:*` detectors (see
-// docs/registry/code-health-registry.md).
-// Zero dependencies on purpose: each detector answers one narrow question
-// the registry asks, and a general tool would need more configuration to
-// suppress its false positives than these scripts have lines.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,8 +20,6 @@ export function read(rel) {
 
 export const rel = (abs) => relative(root, abs)
 
-// Every detector prints one headline number first, then its detail lines:
-// a run of `npm run health` must be skimmable down the left margin.
 export function headline(label, value, detail = '') {
   console.log(`${label}: ${value}${detail ? ` ${detail}` : ''}`)
 }

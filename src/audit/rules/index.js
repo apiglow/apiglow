@@ -1,10 +1,3 @@
-// The shipped ruleset. Adding a rule = adding its file and its entry here;
-// the engine groups by `category` and needs nothing else.
-//
-// The version-awareness rules (docs/audit.md §4.6) have no category of their
-// own: a construct that contradicts the declared version is a correctness
-// finding, and they sit with the other §4.1 rules.
-
 import { conversionApproximation } from './conversion-approximation.js'
 import { defaultAllowed } from './default-allowed.js'
 import { deprecationReplacement } from './deprecation-replacement.js'
@@ -144,10 +137,8 @@ import { serverPlaceholder } from './server-placeholder.js'
 import { serverDescribed } from './server-described.js'
 
 export const RULES = [
-  // §4.1 Correctness: the file itself, whatever it holds
   documentSyntax,
   documentOpenapi,
-  // §4.1 Correctness, §4.6 version awareness
   duplicateOperationId,
   pathParamDeclared,
   pathParamInTemplate,
@@ -166,7 +157,6 @@ export const RULES = [
   versionConstruct,
   schemaDialect,
   conversionApproximation,
-  // §4.1 structure: the objects' own fields (openapi-objects.js)
   unknownField,
   requiredFieldMissing,
   fieldValueKind,
@@ -202,7 +192,6 @@ export const RULES = [
   responsesSuccess,
   discriminatorProperty,
   securityScopes,
-  // §4.1 schemas: values and keywords
   enumValid,
   nullableEnumNull,
   arrayItems,
@@ -211,7 +200,6 @@ export const RULES = [
   patternValid,
   formatValid,
   schemaKeywordTypo,
-  // §4.1 schemas: payloads and composition
   compositionSanity,
   readonlyWriteonly,
   recursionUnsatisfiable,
@@ -220,13 +208,11 @@ export const RULES = [
   binaryPlacement,
   exampleHasRef,
   problemStatusMismatch,
-  // §4.1 HTTP semantics
   requestBodyMethod,
   bodylessStatus,
   httpDateHeaders,
   queryMethodBody,
   problemDetailsShape,
-  // §4.8 Security: what the document lets through
   serverHttps,
   oauthUrlTls,
   authSchemeWeak,
@@ -238,7 +224,6 @@ export const RULES = [
   rateLimitRetryAfter,
   sensitiveFieldExposure,
   unboundedInput,
-  // §4.2 Documentation completeness
   operationDescribed,
   parameterDescribed,
   requestBodyDescribed,
@@ -254,19 +239,16 @@ export const RULES = [
   redirectLocation,
   methodNotAllowedAllow,
   partialContentRange,
-  // §4.3 Deprecation hygiene
   deprecationReplacement,
   deprecationHeaderFormat,
   sunsetBeforeDeprecation,
   deprecatedButRequired,
-  // §4.4 Consistency
   parameterNaming,
   propertyNaming,
   pathStyle,
   operationIdCollision,
   propertyNameCollision,
   schemaNameCollision,
-  // §4.5 Docs readiness
   operationIdPresent,
   operationTagged,
   serversDeclared,
@@ -284,7 +266,6 @@ export const RULES = [
   forbiddenInBrowser,
   serverPlaceholder,
   serverDescribed,
-  // §4.7 Agent readiness: what a tool built from the document gets
   untypedInput,
   freeFormInput,
   unionAmbiguous,

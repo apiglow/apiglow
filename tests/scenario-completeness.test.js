@@ -1,19 +1,3 @@
-// The companion of `export-completeness.test.js` for the scenario model
-// (docs/scenario-handoff.md §5). Its absence is what let the AI surface ignore
-// scenarios in silence: that guard walks the normalized *OpenAPI* model, and a
-// scenario does not live there, so nothing could ever fail over an export that
-// forgot one.
-//
-// Same technique, other model: from `normalizeScenario`'s own keys to the
-// exports. Every key a rich scenario produces is either emitted — with a probe
-// proving its content reaches the artifact — or explicitly waived with the
-// reason it is not there. A key that is neither belongs to a model that
-// outgrew its exports.
-//
-// Two subjects, because a scenario leaves through two doors and they lose
-// different things: the Arazzo document a runner executes, and the Markdown an
-// agent reads. `steps[].continueOnFailure` is the case that makes the pair
-// worth having — waived on one side, emitted on the other.
 import { describe, expect, it } from 'vitest'
 import { toArazzo } from '../src/export/arazzo.js'
 import { toScenarioMarkdown } from '../src/export/scenario-markdown.js'
@@ -67,8 +51,6 @@ const OPS = [
   },
 ]
 
-// One scenario carrying every construct the model can express. Step ids are
-// frozen: the snapshot below must be stable.
 const SCENARIO = normalizeScenario(
   {
     id: 'onboarding',
@@ -135,8 +117,7 @@ const SCENARIO = normalizeScenario(
   { source: 'config', id: 'onboarding' },
 ).scenario
 
-// Probes are substrings of the generated artifact, chosen so that only the key
-// under test can produce them.
+// Each probe must be a substring that only the key under test can produce.
 const ARAZZO_EMITTED = {
   'scenario.name': '"title":"Onboarding"',
   'scenario.description': '"description":"Create a pet, then read it back."',
@@ -239,14 +220,10 @@ const MARKDOWN_WAIVED = {
     'a private uuid, keying run reports — the reader numbers steps by position, which is how they are addressed here',
 }
 
-// Container keys are named by their kind and checked there, so a key naming a
-// nested record is not listed twice under two names.
 const MODEL_KEYS = Object.entries(scenarioModelKinds([SCENARIO])).flatMap(([kind, group]) =>
   recordKeys(group).map((key) => `${kind}.${key}`),
 )
 
-// Collected rather than fail-fast: the interesting report is "here is
-// everything the export ignores", not the first key in declaration order.
 function assertCovered(subject, keys, emitted, waived, text) {
   const unlisted = []
   const missing = []
@@ -287,16 +264,10 @@ describe('the scenario exports keep pace with the scenario model', () => {
     assertCovered('the Markdown export', MODEL_KEYS, MARKDOWN_EMITTED, MARKDOWN_WAIVED, text)
   })
 
-  // The checklist proves each key reaches the text; this pins how. The
-  // scenario-markdown fixture is a two-step literal carrying none of the
-  // querystring, regex, jsonpath, form and file constructs, so without this one
-  // their formatting would be asserted by a `toContain` and nothing else.
   it('renders the whole construct set the same way run to run', () => {
     expect(toScenarioMarkdown(SCENARIO, { ops: OPS })).toMatchSnapshot()
   })
 
-  // The guard's own guard: a model key nobody listed must fail, or the maps
-  // above would silently become a list of everything that ever existed.
   it('fails on a key that is neither emitted nor waived', () => {
     expect(() =>
       assertCovered('a probe model', ['step.brandNew'], {}, {}, 'irrelevant text'),

@@ -2,30 +2,8 @@ import { activeAssertions } from '../scenarios/evaluate.js'
 import { scenarioVariables } from '../scenarios/model.js'
 import { MASK } from './redact.js'
 
-// A scenario as Markdown (docs/scenario-handoff.md §3.1) — the workflow
-// sibling of `toEndpointMarkdown`, and the human-readable half of what
-// `toArazzo` emits for a runner. Pure function, tested by snapshot (rule 12).
-// Labels in English like the other exports: these are technical artifacts, not
-// UI.
-//
-// It is written for a reader going top to bottom with no app in front of them,
-// which decides two things the app never has to state: the prerequisites come
-// first (the same `scenarioVariables()` computation the scenario page's panel
-// displays, so both answer "why would this fail" identically), and every step
-// names what it extracts, since that name is the only thing that makes the
-// next step's `{{var}}` readable.
-
-// The prefix the model itself treats as "this variable holds a credential"
-// (`normalizeExtract` marks an extraction sensitive on it). Scenario inputs are
-// the one place the model holds a literal value rather than a `{{var}}`
-// template, so they are the one place a secret can reach this document — and
-// this is what decides the mask (rule 12).
 const SENSITIVE_PREFIX = 'auth.'
 
-// `heading` overrides the H1 for a caller that concatenates this document into
-// a larger one and needs the block to say what kind of thing it is
-// (`llms-full.txt` prefixes "Workflow: "), the way `toEndpointMarkdown` says
-// "Webhook: " for its own.
 export function toScenarioMarkdown(
   scenario,
   { ops = [], baseUrl = '', redact = true, heading = '' } = {},
@@ -63,8 +41,6 @@ export function toScenarioMarkdown(
     if (step.note) lines.push('', step.note.trim())
     const meta = []
     if (step.timeout) meta.push(`- Timeout: ${step.timeout} ms`)
-    // Stated per step rather than assumed: without it the reader reads a
-    // sequence that stops at the first red step, which is the other behaviour.
     if (step.continueOnFailure) meta.push('- The scenario carries on even if this step fails.')
     if (meta.length) lines.push('', ...meta)
     lines.push(...sendsBlock(step.request, op))
@@ -86,8 +62,6 @@ function stepTitle(op, step) {
 }
 
 function operationBlock(op, step, baseUrl) {
-  // An opId absent from the schema is a valid step the app badges "not found"
-  // (`normalizeStep`): saying so beats an `http` block naming no route.
   if (!op) return [`> Operation \`${step.opId}\` is not declared in this API document.`]
   const base = String(baseUrl ?? '').replace(/\/+$/, '')
   return ['```http', `${op.method.toUpperCase()} ${base}${op.path}`, '```']
@@ -129,10 +103,6 @@ function sendsBlock(request, op) {
   return ['', 'Sends:', '', ...bullets, ...separator, ...body]
 }
 
-// A parameter value is a scalar, a list (`tags: [cat, dog]`) or a map
-// (`filter: {role: admin}`) — the structured forms are what style/explode
-// serializes at send time, and flattening them here would hide the
-// multiplicity the same way `toArazzo` refuses to.
 function scalar(value) {
   return typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value)
 }
@@ -155,16 +125,11 @@ function assertionBullet(assertion) {
       return `- \`${assertion.pointer}\` in the response body matches \`${assertion.value}\``
     case 'equals':
       return `- \`${assertion.pointer}\` in the response body equals \`${assertion.value}\``
-    // `exists`, and with it whatever `normalizeExpect` fell back on: an op it
-    // does not know becomes `exists`, so there is no fifth spelling to render.
     default:
       return `- \`${assertion.pointer}\` exists in the response body`
   }
 }
 
-// No expectation is not "no check": the run's verdict defaults to 2xx
-// (`statusRange`), and a document that stayed silent here would describe a step
-// that passes on anything.
 function statusBullet(status) {
   if (status === undefined || status === null || status === '') {
     return '- Status in the `2xx` range (the default verdict)'

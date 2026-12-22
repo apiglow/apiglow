@@ -1,13 +1,3 @@
-// `apiglow audit` (docs/audit.md §8): the schema audit of the `#/audit` page,
-// run where a CI job can gate on it. Same engine, same rules, same report — the
-// command only adds what a pipeline needs around it: an exit status, machine
-// output, and a baseline so that adopting the check on an existing API fails
-// on what a change introduces rather than on the whole history of the schema.
-//
-// Streams: the report goes to stdout (or `--output`), everything about the run
-// — warnings, the checks, the verdict — to stderr, so `--format json > x` and
-// `--format markdown >> "$GITHUB_STEP_SUMMARY"` stay exactly the report.
-
 import { createHash } from 'node:crypto'
 import { glob, readFile, writeFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve as resolvePath } from 'node:path'
@@ -43,31 +33,17 @@ import { CliError, catalog, loadSpecModel, refUrl } from './cli-support.mjs'
 
 const FORMATS = ['text', 'json', 'markdown', 'sarif', 'github', 'codequality']
 
-// What a failing `--fail-on` lists on stderr: the answer to "why did my build
-// fail" at the bottom of the log, even when the report went to a file. The
-// report itself always carries all of them.
 const LISTED = 20
 
-// A URL as opposed to a path. Narrower than a scheme test on purpose: `C:\…` is
-// a Windows path, not a URL with the scheme `c`.
+// Requires `://`: `C:\…` is a Windows path, not a URL with the scheme `c`.
 const IS_URL = /^[a-z][a-z0-9+.-]*:\/\//i
 
-// Long enough for a 12 MB schema on a slow runner, short enough that a host
-// that accepts the connection and never answers fails the job in its first
-// minute rather than at the CI platform's own timeout, hours later.
 const FETCH_TIMEOUT = 30
 
-// What makes an argument a pattern rather than a path.
 const GLOB = /[*?[\]{}]/
 
-// Never what a pattern means to reach, and the slowest trees to walk.
 const SKIPPED_DIRECTORIES = /(^|[\\/])(node_modules|\.git)$/
 
-// Every spec the config declares — or every file of `files`, [{ id, url }] —
-// audited → { audits: [{ id, source, report }], warnings }. The whole document
-// is audited whatever `features.audit` says: that switch removes the page from
-// the published documentation, and an author running the command asked for the
-// report.
 export async function audit({
   config: raw,
   base = pathToFileURL(`${process.cwd()}/`),
@@ -90,15 +66,11 @@ export async function audit({
       warnings,
       anyContent: true,
     })
-    // Unlike the page, which leaves a wrong entry out and grades with the rest,
-    // a pipeline refuses to run: passing on a configuration nobody wrote is the
-    // one outcome a CI check must never produce.
     const { config: rules, errors } = readAuditConfig(effective.audit)
     if (errors.length) {
       const prefix = specsConfig.multi || files ? `spec "${spec.id}": ` : ''
       throw new CliError(errors.map((error) => `${prefix}${error}`).join('\n'))
     }
-    // The source as its author wrote it — a path for a file, not a `file:` URL.
     const source = spec.url?.startsWith('file:') ? fileURLToPath(spec.url) : (spec.url ?? 'inline')
     const report = auditSchema({ ...loaded, config: rules })
     const url = spec.url ? refUrl(spec.url, base) : null
@@ -111,23 +83,12 @@ export async function audit({
   return { audits, warnings }
 }
 
-// Each file is the one-spec config the app would boot on, under its own id —
-// a path, which a config's ids could never be, and need not: these ids name
-// nothing but the file, in the reports and the baseline.
 function filesConfig(files) {
   const specs = files.map(({ id, url }) => ({ ...normalizeSpecsConfig({ url }).specs[0], id }))
   return { multi: false, specs, warnings: [] }
 }
 
 const TEXT_PLACED = 'document-syntax'
-
-// Every finding gains `position: { file, line, column }` — where its node sits
-// in the file the author edits — and `via`, the `$ref` sites crossed to reach
-// it (docs/audit.md §8.1). Files only: a schema fetched from a URL is not the
-// author's working copy, and an inline one has no file. A file that cannot be
-// read again leaves its findings unplaced rather than failing a run that
-// already has its report. What the text itself gets wrong (`document-syntax`)
-// is placed where the parser found it: a pointer means nothing there.
 
 async function placed(report, rootUrl) {
   const files = new Map()
@@ -145,7 +106,6 @@ async function placed(report, rootUrl) {
   }
   const root = await open(rootUrl)
   if (!root) return report
-  // `$ref` targets are resolved up front: the walk itself is synchronous.
   const targets = new Map()
   const loadDocument = (target, from) => {
     const url = new URL(target, from ?? rootUrl)
@@ -177,8 +137,6 @@ async function placed(report, rootUrl) {
   return { ...report, categories }
 }
 
-// Every file the document's `$ref`s reach, transitively, keyed by URL — so that
-// `sourcePointer`, which walks synchronously, finds them loaded.
 async function collectTargets(document, url, open, targets) {
   const pending = [[document, url]]
   while (pending.length) {
@@ -202,8 +160,6 @@ function* refsIn(node, seen = new Set()) {
   for (const value of Object.values(node)) yield* refsIn(value, seen)
 }
 
-// Relative to the working directory when the file is under it — what a
-// terminal and a CI annotation both expect — absolute otherwise.
 function displayPath(url) {
   const path = fileURLToPath(url)
   const rel = relative(process.cwd(), path)
@@ -267,8 +223,6 @@ export async function main(args) {
     : positionals.length === 1 && (IS_URL.test(positionals[0]) || !GLOB.test(positionals[0]))
       ? fromSpec(positionals[0])
       : await fromFiles(positionals, { strict: values['fail-on-unmatched-globs'] })
-  // The rule configuration of a run that has no host config to carry it — or
-  // that wants to grade differently from the published page.
   if (values['audit-config'])
     input.config = { ...input.config, audit: await auditConfigFile(values['audit-config']) }
   const { audits, warnings } = await fetching(options.fetch, () => audit(input))
@@ -363,11 +317,6 @@ function parse(args) {
   }
 }
 
-// `--explain` and `--list-rules`: the rule set itself, read before any run —
-// what an agent consults to know a rule, or the whole list, without a schema.
-// Anything else on the line is refused rather than ignored: a run that seems to
-// have audited a schema and printed a rule instead would mislead whoever reads
-// its exit status.
 async function describeRules(values, args) {
   const refuse = (message) => {
     throw new CliError(`${message}\n\n${USAGE}`)
@@ -393,9 +342,6 @@ async function describeRules(values, args) {
   return { stdout: toAuditRuleText(rule).trimEnd() }
 }
 
-// Every value checked before anything is loaded: a typo in a threshold must
-// not cost a schema download to be reported, nor — worse — be read as "no
-// threshold" and pass a job that should have failed.
 function checkOptions(values, positionals) {
   const refuse = (message) => {
     throw new CliError(`${message}\n\n${USAGE}`)
@@ -417,8 +363,6 @@ function checkOptions(values, positionals) {
   oneOf('min-grade', GRADE_ORDER)
   oneOf('format', FORMATS)
   oneOf('min-severity', SEVERITIES)
-  // A check failing on findings the report does not show leaves the reader of
-  // a red job with nothing to read.
   const minSeverity = values['min-severity']
   const failOn = values['fail-on']
   if (
@@ -463,9 +407,6 @@ function checkOptions(values, positionals) {
   }
 }
 
-// Where each report goes → [{ format, file }], `file: null` for stdout. The
-// stdout one is `--format`/`--output`, the run's default report — kept when
-// either is given, or when no `--report` takes its place.
 function reportTargets(values, refuse) {
   const targets = []
   if (values.format !== undefined || values.output !== undefined || !values.report.length) {
@@ -481,27 +422,19 @@ function reportTargets(values, refuse) {
     }
     targets.push({ format, file })
   }
-  // Two reports into one file: the second would silently replace the first.
   const files = targets.filter((target) => target.file).map((target) => resolvePath(target.file))
   const twice = files.find((file, i) => files.indexOf(file) !== i)
   if (twice) refuse(`two reports would be written to ${twice}`)
   return targets
 }
 
-// A schema named on the command line is the one-spec config the app would boot
-// on, resolved against the working directory like any argument a shell passes.
-// A relative path stays as typed — it is what the JSON report names as the
-// source — and the working directory is the base it resolves against.
 function fromSpec(spec) {
   const url = !IS_URL.test(spec) && isAbsolute(spec) ? pathToFileURL(spec).href : spec
   return { config: { openapi: { url } } }
 }
 
-// Every request the run makes — a schema, an external `$ref`, an overlay — goes
-// through the platform's `fetch`, swapped for the run's own policy and put back
-// after it. `--offline` refuses each one and stops the run, even where the
-// loader would carry on with a warning (an overlay it could not read): a job
-// asked to stay off the network must not pass on a different document.
+// The loader turns an unreadable overlay into a warning, so `refused` is checked even after a run
+// that succeeded.
 async function fetching({ offline, timeout }, run) {
   const platform = globalThis.fetch
   let refused = null
@@ -511,8 +444,8 @@ async function fetching({ offline, timeout }, run) {
       refused ??= url
       return Promise.reject(new Error(`--offline: ${url} would be fetched`))
     }
-    // The reason travels to whatever is waiting, the body's read included: the
-    // error a run stops on names the URL and the option.
+    // Not `AbortSignal.timeout()`: this reason, naming the URL and the option, is the error the
+    // run stops on.
     const controller = new AbortController()
     setTimeout(
       () =>
@@ -536,11 +469,6 @@ async function fetching({ offline, timeout }, run) {
   }
 }
 
-// Several schemas, or a pattern (docs/audit.md §8.1): each file its own spec,
-// its id the path relative to the working directory — the repository root, in
-// a CI job — so that the reports and the baseline name the file, and a file
-// added next to the others never shifts their ids. A path stays as typed, like
-// a lone schema's; a URL is its own id.
 async function fromFiles(patterns, { strict }) {
   const files = []
   const ids = new Set()
@@ -566,7 +494,6 @@ async function fromFiles(patterns, { strict }) {
       files.push({ id, url })
     }
   }
-  // Passing on nothing audited is the one outcome a CI check must never produce.
   if (!files.length)
     throw new CliError(`no file matches ${patterns.map((p) => `"${p}"`).join(', ')}`)
   return { config: {}, files, warnings }
@@ -574,14 +501,11 @@ async function fromFiles(patterns, { strict }) {
 
 const exclude = (name) => SKIPPED_DIRECTORIES.test(name)
 
-// SHA-256 of the finding's identity: fixed length and free of separators, so
-// that a CI surface keying on it (SARIF, GitLab Code Quality) can take it as is.
 function fingerprintOf(identity) {
   return createHash('sha256').update(identity).digest('hex')
 }
 
-// The package's own manifest, one directory up from this file in the repo
-// (scripts/) and in the published package (dist/) alike.
+// `../package.json` must resolve from `scripts/` and from the bundled `dist/cli.js` alike.
 async function toolManifest() {
   try {
     const { version, homepage } = JSON.parse(
@@ -605,8 +529,6 @@ async function fromConfig(path) {
   const configPath = resolvePath(path)
   try {
     const config = JSON.parse(await readFile(configPath, 'utf8'))
-    // The config's own directory is where its relative declarations live, the
-    // way the host page is where they live once served.
     return { config, base: pathToFileURL(configPath) }
   } catch (err) {
     throw new CliError(`--config ${path} could not be read: ${err.message}`)
@@ -629,9 +551,6 @@ async function write(path, content) {
   }
 }
 
-// What the reports list under `--min-severity` and `--only-new`, and how many
-// findings each filter left out. The counts, the grade and the checks keep
-// reading the whole report: a filter changes what is shown, never the verdict.
 function listing(result, { minSeverity, onlyNew }) {
   if (!minSeverity && !onlyNew) return result
   const floor = SEVERITIES.indexOf(minSeverity ?? 'info')
@@ -668,17 +587,11 @@ function render(results, { format, passed, baseline, stale, tool }) {
         format === 'markdown'
           ? toAuditMarkdown(report, { omitted })
           : toAuditText(report, { omitted })
-      // A multi-spec install's reports follow one another: the spec id is what
-      // the config, the baseline and the routes call each of them.
       return multi ? `${format === 'markdown' ? `<!-- spec: ${id} -->` : `[${id}]`}\n${body}` : body
     })
     .join('\n')
 }
 
-// Baseline entries no finding matches any more (docs/audit.md §8.3): those of
-// the audited specs, and every entry of a spec the run did not audit. A check
-// of its own, failing by default — an entry left behind would one day hide a
-// new finding that happens to land on the same pointer.
 function checkStale(results, known, values) {
   const audited = new Set(results.map((result) => result.id))
   const stale = [
@@ -696,8 +609,6 @@ function checkStale(results, known, values) {
   return { stale, pruned, allowed, passed: !stale.length || pruned || allowed }
 }
 
-// The run's account on stderr: each check and how it went, then — when
-// `--fail-on` failed — the findings that made it fail.
 function verdictLines(results, { multi, options, known, staleCheck }) {
   const lines = []
   for (const { id, fresh, gates } of results) {
@@ -725,8 +636,6 @@ function verdictLines(results, { multi, options, known, staleCheck }) {
   return lines
 }
 
-// What the SARIF report left out, said where the person reading the job log
-// will see it: GitHub would otherwise drop the whole upload.
 function sarifCapLines(results) {
   const multi = results.length > 1
   return results
@@ -738,7 +647,6 @@ function sarifCapLines(results) {
     )
 }
 
-// The spec is named unless it is the run's only one.
 function staleLines({ stale, pruned, allowed }, only) {
   if (!stale.length) return ['PASS  --baseline: no stale entry']
   const count = `${stale.length} stale entr(ies), findings it lists that no longer occur`

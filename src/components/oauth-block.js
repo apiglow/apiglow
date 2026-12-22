@@ -18,35 +18,25 @@ const ERROR_KEY = {
   state: 'oauth.error.state',
 }
 
-// Shared with the shell: the redirect return (resumeAuthorizationLogin)
-// produces the same OAuthError as the block.
 export function oauthErrorMessage(error) {
   const key = ERROR_KEY[error instanceof OAuthError ? error.code : ''] ?? 'oauth.error.exchange'
   return t(key, { message: error?.detail || error?.message || '' })
 }
 
-// "Get a token" block of the Credentials cartouche: drivable OAuth2
-// flows of the scheme (PKCE / client credentials). The obtained token is
-// written to the environment's auth.X variable — the rest of the panel
-// (injection, redaction, status) then works like a token pasted
-// by hand.
 export function oauthBlock({ scheme, model, op, envStore, configClientId, notify }) {
   const flows = drivableFlows(scheme)
   if (!flows.length) return null
 
-  // Claimed at write time, not here: clicking with an invalid client id must
-  // not leave behind an environment nobody asked for.
+  // Not `envForWrite()` here: it would create an environment even if the login is never
+  // attempted.
   let env = envStore.selected()
   const variables = envStore.variablesOf(env)
   const varValue = (suffix) => variables[`auth.${scheme.name}.${suffix}`]?.value ?? ''
 
   const state = {
     flow: flows.find((f) => f.key === 'authorizationCode') ?? flows[0],
-    // Environment variable takes priority over the host config's default.
     clientId: varValue('clientId') || configClientId || '',
     clientSecret: varValue('clientSecret'),
-    // Selection per flow (their scope lists differ): pre-checks the
-    // scopes the operation requires.
     scopesByFlow: new Map(),
   }
   const opScopes = requiredScopes(model, op, scheme.name)
@@ -149,8 +139,6 @@ export function oauthBlock({ scheme, model, op, envStore, configClientId, notify
       text(t('oauth.getToken')),
     )
     button.type = 'button'
-    // Same rule as the credential fields above: nothing selected is not a dead
-    // end, the token provisions the environment it goes into.
     if (!envStore.writable) button.disabled = true
     button.addEventListener('click', async () => {
       error.classList.add('hidden')
@@ -169,9 +157,8 @@ export function oauthBlock({ scheme, model, op, envStore, configClientId, notify
             clientSecret: state.clientSecret,
             scopes: [...selectedScopes()],
           })
-          // Batch persistence on success only: each setVariable emits
-          // a change that rebuilds the panel (and thus this block) — doing it
-          // before costs a lost entry on failure.
+          // Written on success only: each write rebuilds this block, and a failure would lose
+          // what was typed.
           env ??= envForWrite(envStore)
           persistIfChanged('clientId', state.clientId.trim(), false)
           persistIfChanged('clientSecret', state.clientSecret, true)
@@ -183,10 +170,7 @@ export function oauthBlock({ scheme, model, op, envStore, configClientId, notify
         }
         return
       }
-      // Authorization Code + PKCE: URL validation before any persistence,
-      // an invalid authorizationUrl must not trigger a re-render that
-      // would detach the error zone. The model resolved it against the
-      // document's own URI (buildAuthorizationUrl).
+      // Checked before any write: a write rebuilds this block and detaches the error line.
       try {
         new URL(state.flow.authorizationUrl)
       } catch {
@@ -205,8 +189,6 @@ export function oauthBlock({ scheme, model, op, envStore, configClientId, notify
 
     const footer = el('div', 'flex flex-col gap-1')
     footer.append(button)
-    // The only dead end left: the config owns the environments and declared
-    // none, so there is nothing to select and nothing may be created.
     if (!envStore.writable)
       footer.append(el('span', 'text-xs text-subtle', text(t('env.lockedNone'))))
     else if (state.flow.key === 'authorizationCode') {
@@ -220,8 +202,7 @@ export function oauthBlock({ scheme, model, op, envStore, configClientId, notify
   return wrap
 }
 
-// After a re-render (client credentials failure), the previous render's
-// error zone no longer exists: we target the current render's.
+// Looked up again: `render()` replaced the error line the caller holds.
 function showErrorOn(wrap, message) {
   const error = wrap.querySelector('.text-error')
   if (!error) return

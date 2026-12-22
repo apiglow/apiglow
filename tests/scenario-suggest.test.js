@@ -21,7 +21,6 @@ const petOp = {
     ),
   ],
 }
-// The component name is what links `/id` to `{{petId}}`.
 petOp.responses[0].contents[0].schema.schemaName = 'Pet'
 
 const step = (opId, extra = {}) => ({ id: opId, opId, extract: [], ...extra })

@@ -1,7 +1,3 @@
-// The header's "Copy for AI" menu (docs/architecture.md §5.14.1): the whole
-// API, handed to an assistant or wired to an agent, from any page. The
-// per-page "Copy page" menu is covered in history-export.spec.js and
-// docs-pages.spec.js.
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { clipboardText, closeMobilePanels, gotoApp, gotoFixture, selectEnv } from './helpers.js'
@@ -47,7 +43,6 @@ test('the agent items register this API, never a credential', async ({ page }) =
   await gotoApp(page, '#/op/listPets')
   await closeMobilePanels(page)
   await openAiMenu(page)
-  // The install links carry the same entry, encoded for each editor.
   const cursor = await page.getByRole('link', { name: 'Add to Cursor' }).getAttribute('href')
   expect(cursor).toContain('cursor://anysphere.cursor-deeplink/mcp/install?name=e2e-test-api')
   const vscode = await page.getByRole('link', { name: 'Add to VS Code' }).getAttribute('href')
@@ -57,14 +52,10 @@ test('the agent items register this API, never a credential', async ({ page }) =
   expect(command).toMatch(/^claude mcp add e2e-test-api /)
   expect(command).toContain('@ivotoby/openapi-mcp-server')
   expect(command).toContain('/tests/e2e/fixtures/e2e-api.json')
-  // Placeholders, never the environment's token (rule 12) — same guarantee as
-  // the config block on the home page.
   expect(command).toContain('YOUR_API_KEY')
   expect(command).not.toContain('e2e-bearer-token')
 })
 
-// The bar is built once; an install link frozen with it would keep
-// registering whichever environment was selected at boot.
 test('the agent items follow the selected environment', async ({ page }) => {
   await gotoFixture(page, `${DOCS_PAGE}#/page/pagination`)
   await selectEnv(page, 'other')
@@ -76,8 +67,6 @@ test('the agent items follow the selected environment', async ({ page }) => {
   )
 })
 
-// One subject per menu: the page's own Markdown in "Copy page", the API in
-// the header — an item in both would be two places to keep in step.
 test('the page menu keeps to the page', async ({ page }) => {
   await gotoApp(page, '#/op/listPets')
   await closeMobilePanels(page)

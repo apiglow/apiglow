@@ -1,23 +1,13 @@
-// Cross-cutting invariants of docs/registry/app-health-registry.md, the
-// statically checkable ones. Run by CI (quality job) and locally via
-// `npm run check:invariants`; any violation exits non-zero. This is the
-// permanent guard for invariants no test suite can see — their breach
-// passes every test and moves no snapshot.
 import { read, walk } from './health/lib.mjs'
 
 const violations = []
 const fail = (invariant, file, line, detail) =>
   violations.push(`inv ${invariant} — ${file}:${line} — ${detail}`)
 
-// Comments must not trip the source checks: the dynamic-class ban is cited in
-// comments (`method-colors.js`, `audit-report.js`) and `settings-panel.js`
-// mentions localStorage in prose. Line comments are stripped only after
-// whitespace or line start so `https://` inside strings survives.
+// `//` counts only after whitespace or at line start, so `https://` inside a string survives.
 const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
 
 const srcFiles = walk('src')
-
-// --- invariant 15 — never Shadow DOM (rule 1, architecture.md §14.1) --------
 
 for (const file of srcFiles) {
   const code = stripComments(read(file))
@@ -28,11 +18,6 @@ for (const file of srcFiles) {
   }
 }
 
-// --- invariant 2 — no dynamically built Tailwind/daisyUI class (rule 2) ------
-
-// daisyUI component prefixes plus the color/size utility families whose
-// dynamic suffix the JIT purge would delete. A miss here is a false negative,
-// not a false positive — extend the list when a new component family appears.
 const CLASS_PREFIXES =
   /\b(?:badge|btn|alert|card|modal|drawer|menu|tabs?|table|toast|tooltip|kbd|chat|steps|timeline|collapse|checkbox|radio|toggle|range|rating|skeleton|divider|link|mask|stack|avatar|dropdown|swap|join|navbar|footer|hero|stat|countdown|diff|carousel|breadcrumbs|pagination|dock|loading|progress|indicator|fieldset|select|input|textarea|file-input|label|status|list|text|bg|border|ring|fill|stroke|size|w|h)-\$\{/
 
@@ -45,23 +30,12 @@ for (const file of srcFiles) {
   }
 }
 
-// --- invariant 3 — no unsanitized dynamic innerHTML (rule 5) -----------------
-
-// Allowed right-hand shapes, in order of appearance in the codebase:
-// - `sanitize(…)` — the single DOMPurify path (`markdown.js`);
-// - `highlightSource(…)` — highlight.js over text it escapes itself;
-// - a SCREAMING_CASE identifier or map lookup — the static SVG constants of
-//   `icons.js` and the per-module icon maps (`ICON[name]`,
-//   `SCENARIO_ICONS[source] ?? SCENARIO_LOCAL_SVG`);
-// - a ternary between two of those constants (`done ? CHECK_SVG : COPY_SVG`),
-//   the shape the copy-confirmation grammar uses. The condition only selects,
-//   it never contributes markup, so the value is one of two trusted branches.
-// `outerHTML =` and `insertAdjacentHTML(` have zero sites today and stay
-// banned outright — a new one must argue its way into this script.
+// Trusted by construction: `sanitize()`, `highlightSource()` (sanitizes too), and SCREAMING_CASE
+// static SVG constants.
 const SAFE_RHS = /^(?:sanitize\(|highlightSource\(|[A-Z][A-Z0-9_]*(?:\[|\s*\?\?|$|\b))/
 
-// Deliberately narrow: a `?` or `:` anywhere inside a branch fails the match
-// instead of being parsed further, so a nested expression stays a violation.
+// Deliberately narrow: a `?` or `:` inside a branch fails the match, so a nested expression stays
+// a violation.
 const CONST_OPERAND = /^[A-Z][A-Z0-9_]*(?:\[[^\]]*\])?$/
 const constTernary = (rhs) => {
   const parts = rhs.match(/^[^?]+\?([^?:]+):([^?:]+)$/)
@@ -70,12 +44,9 @@ const constTernary = (rhs) => {
   )
 }
 
-// Helper functions whose parameter is only ever fed SVG constants by their
-// callers; the constants themselves are covered by the SCREAMING_CASE rule.
-const INNERHTML_WHITELIST = new Set([
-  'src/components/dom.js', // iconButton(classes, svg, label): shared factory
-  'src/components/api-endpoint-doc.js', // item(labelKey, svg, onClick): dropdown rows
-])
+// Files with a helper that assigns its parameter to `innerHTML`: every caller must pass a static
+// SVG constant.
+const INNERHTML_WHITELIST = new Set(['src/components/dom.js', 'src/components/api-endpoint-doc.js'])
 
 for (const file of srcFiles) {
   const code = stripComments(read(file))
@@ -93,12 +64,6 @@ for (const file of srcFiles) {
   }
 }
 
-// --- multi-spec — localStorage only through the prefs choke point ------------
-
-// Per-spec namespacing lives in `storage/prefs.js`; a direct write elsewhere
-// leaks state across specs. `maintenance.js` is the one exception (inventory
-// + erase must see raw keys). `oauth-flow.js` needs none: its handshake uses
-// sessionStorage, which this check deliberately leaves alone.
 const STORAGE_EXCEPTIONS = new Set(['src/storage/prefs.js', 'src/storage/maintenance.js'])
 
 for (const file of srcFiles) {
@@ -111,12 +76,8 @@ for (const file of srcFiles) {
   }
 }
 
-// --- invariant 1 — doc↔panel mirror key parity (rule 20) ---------------------
-
-// The panel's `currentValues()` is the mirror's entire vocabulary; a key the
-// doc never consumes is a widget silently editing nothing (the drift rule 20
-// calls out). Top-level keys sit at 6-space indent in the returned literal —
-// nested literals (`{ name: f.name, … }`) are inline and never match.
+// Top-level keys of the returned literal sit at 6 spaces; nested literals are inline and must not
+// match.
 const panelSrc = read('src/components/api-try-it-panel.js')
 const docSrc = read('src/components/api-endpoint-doc.js')
 const cvStart = panelSrc.indexOf('currentValues()')
@@ -131,7 +92,6 @@ if (cvStart === -1 || cvKeys.length === 0) {
   )
 }
 const consumed = new Set([...docSrc.matchAll(/\bvalues\.(\w+)/g)].map((m) => m[1]))
-// `values[location]?.[name]` consumes the three param-location maps at once.
 if (docSrc.includes('values[location]'))
   for (const k of ['path', 'query', 'cookie']) consumed.add(k)
 for (const key of cvKeys) {
@@ -145,11 +105,6 @@ for (const key of cvKeys) {
   }
 }
 
-// Every `tryit-edit` kind the doc side emits must have a branch in the
-// panel's `applyDocEdit` — an unhandled kind is an editor whose pushes the
-// panel drops on the floor. The kind is read only inside a `tryit-edit`
-// CustomEvent window: `kind:` is also an unrelated schema-node property
-// (`{ kind: 'any' }` in schema-editors), which must not count as emitted.
 const emitters = [
   'src/components/api-endpoint-doc.js',
   'src/components/schema-view.js',
@@ -162,10 +117,6 @@ const emittedKinds = new Set(
     ),
   ),
 )
-// `applyDocEdit` handles 'param' as its default branch (dispatch on
-// `location`), so it has no literal test — and that is exactly why any NEW
-// kind without its own branch is a bug: it would silently fall into the
-// param path.
 const FALLTHROUGH_KIND = 'param'
 for (const kind of emittedKinds) {
   if (kind !== FALLTHROUGH_KIND && !panelSrc.includes(`kind === '${kind}'`)) {
@@ -186,13 +137,6 @@ if (emittedKinds.size === 0) {
   )
 }
 
-// --- invariant 4 — every IndexedDB database is declared to the inventory ----
-
-// A database missing from `storageInventory()` survives "erase everything"
-// invisibly. The mapping module → inventory row cannot be derived, so it is
-// explicit here: a NEW `DB_NAME` file fails until it gets a mapping entry AND
-// its row in maintenance.js. Names keep the `apidoc` prefix
-// (architecture.md §14.11).
 const DB_ROW_OF = {
   'src/storage/history.js': 'history',
   'src/storage/scenarios.js': 'scenarios',
@@ -213,12 +157,6 @@ for (const file of srcFiles) {
     fail(4, file, 0, `inventory row "${row}" missing from storageInventory()`)
 }
 
-// --- invariant 6 — every export generator defaults to redact = true ----------
-
-// Redaction is six per-generator defaults, not a choke point (registry gap):
-// until that changes, the checkable truth is that the redact.js importers and
-// the `redact` parameter carriers are the same files, and every default is
-// `true`.
 const exportFiles = walk('src/export')
 for (const file of exportFiles) {
   const code = stripComments(read(file))
@@ -235,8 +173,6 @@ for (const file of exportFiles) {
   }
 }
 
-// --- invariant 10 — every audit rule file is registered ----------------------
-
 const ruleFiles = walk('src/audit/rules').filter((f) => !f.endsWith('/index.js'))
 const registered = new Set(
   [...read('src/audit/rules/index.js').matchAll(/from '\.\/([\w-]+)\.js'/g)].map((m) => m[1]),
@@ -246,16 +182,6 @@ for (const file of ruleFiles) {
   if (!registered.has(name)) fail(10, file, 0, 'rule file not imported by rules/index.js')
 }
 
-// --- invariant 12 — architecture §6.2 matches the storage code ---------------
-
-// The doc is the functional source of truth (invariant 16); §6.2 is its one
-// mechanically checkable slice. Both directions for database and store
-// names; for localStorage keys the code side is too dynamic to enumerate
-// (keys flow through variables), so the check is one-way: every key the doc
-// names must exist as a literal somewhere in src/ — a rename that forgets
-// the doc fails here.
-// §6.2 runs to the next heading of any level — which may be a `##`, so a
-// `### `-only lookahead comes back empty.
 const arch = read('docs/architecture.md')
 const s62 = arch.indexOf('### 6.2')
 const s62end = arch.slice(s62 + 1).search(/\n#{2,3} /)
@@ -294,8 +220,6 @@ for (const key of docKeys) {
   }
 }
 
-// --- invariant 11 — the CONTRIBUTING feature→test map is real ----------------
-
 const contributing = read('CONTRIBUTING.md')
 const e2eOnDisk = walk('tests/e2e')
   .filter((f) => f.endsWith('.spec.js'))
@@ -316,32 +240,19 @@ for (const cited of new Set(
   if (!exists) fail(11, 'CONTRIBUTING.md', 0, `map cites ${cited}, no such file in tests/`)
 }
 
-// --- invariant 17 — CI runs every guard this repo installs -------------------
-
-// A guard CI quietly stopped running is a guard in name only: the workflow
-// must run the unit suite, the e2e suite, and every check-*.mjs script —
-// referenced either by filename or through the npm script that wraps it.
 const workflow = read('.github/workflows/ci.yml')
 const pkgScripts = JSON.parse(read('package.json')).scripts
 if (!/npm (?:test|run test:coverage)\b/.test(workflow))
   fail(17, '.github/workflows/ci.yml', 0, 'unit suite not run by CI')
 if (!/npm run test:e2e\b|playwright test\b/.test(workflow))
   fail(17, '.github/workflows/ci.yml', 0, 'e2e suite not run by CI')
-// The cross-browser contract is the matrix itself (docs/cross-browser.md): a
-// PR that quietly drops an engine keeps a green e2e check and stops testing a
-// third of the declared support baseline. Named engine by engine, because
-// "the matrix exists" is not the claim — "these three run" is.
 for (const browser of ['chromium', 'firefox', 'webkit']) {
   if (!workflow.includes(`--project=${browser}`))
     fail(17, '.github/workflows/ci.yml', 0, `${browser} project not run by CI`)
 }
-// The syntax tripwire wraps a CLI, not a check-*.mjs file, so the loop below
-// cannot see it — and it is the only guard standing between a `build.target`
-// regression and a bundle no baseline browser can parse.
 if (!workflow.includes('check:syntax'))
   fail(17, '.github/workflows/ci.yml', 0, 'baseline syntax check (es-check) not run by CI')
-// walk() defaults to '.js', which matches no .mjs file — pass the extension
-// or this loop is vacuous (the negative probe caught exactly that).
+// Without '.mjs', `walk()` returns only .js files and this loop passes without checking anything.
 for (const file of walk('scripts', '.mjs').filter((f) => /scripts\/check-[\w-]+\.mjs$/.test(f))) {
   const base = file.split('/').at(-1)
   const wrappers = Object.entries(pkgScripts)
@@ -351,17 +262,7 @@ for (const file of walk('scripts', '.mjs').filter((f) => /scripts\/check-[\w-]+\
   if (!wired) fail(17, file, 0, 'check script not wired into .github/workflows/ci.yml')
 }
 
-// --- invariant 5 — no hardcoded user-visible string in components ------------
-
-// The half of invariant 5 no test can reach: `i18n-sync.test.js` checks the
-// keys that ARE asked for, and is blind to text that never became a key. The
-// two shapes that put words on screen without one are a literal `text('…')`
-// node and a literal user-facing attribute. Both are banned outright when the
-// literal contains a letter — punctuation and syntax markers (`{{`, `[…]`)
-// are not translatable and pass on that rule alone, no whitelist needed.
 const HAS_LETTER = /[a-zA-Z]/
-// Format examples, not prose: they show the SHAPE of what to type, and
-// translating them would make the example wrong.
 const PLACEHOLDER_EXAMPLES = new Set([
   'https://example.com/hooks/…',
   'https://api.example.com/v1',
@@ -386,15 +287,6 @@ for (const file of walk('src/components')) {
   }
 }
 
-// --- invariant 18 — performance budgets only ever tighten (rule 14) ----------
-
-// "Performance is a feature": a budget is a contract, and the cheapest way to
-// break a contract is to edit the number next to the failing assertion. The
-// ceilings below are that number's twin — a loosening only lands if this file
-// moves in the same commit, where a reviewer sees it. Tightening is free (the
-// value drops below its ceiling); the ceiling follows at the next audit.
-// A constant that vanishes fails too: deleting a budget is loosening it to
-// infinity.
 const BUDGET_CEILINGS = {
   'tests/e2e/perf.spec.js': {
     BUDGET_MS: 1000,
@@ -414,7 +306,6 @@ const BUDGET_CEILINGS = {
 for (const [file, ceilings] of Object.entries(BUDGET_CEILINGS)) {
   const code = read(file)
   for (const [name, ceiling] of Object.entries(ceilings)) {
-    // Numeric separators are legal in the source and meaningless to Number().
     const m = code.match(new RegExp(`\\bconst ${name} = ([\\d_]+)\\b`))
     if (!m) {
       fail(18, file, 0, `budget constant ${name} is gone — a deleted budget is an infinite one`)
@@ -427,16 +318,6 @@ for (const [file, ceilings] of Object.entries(BUDGET_CEILINGS)) {
   }
 }
 
-// --- invariant 9 — core/shell split and version branches (rules 10, 6) -------
-
-// Rule 10: the host config enters the app in exactly one place. A module that
-// reads it directly makes the core depend on the integrator's JSON, which no
-// test sees — the app still works on the maintainer's own config.
-// `boot-prefetch.js` is the one shell sibling: it fires the schema fetch
-// before the bundle's libraries evaluate, which is only possible OUTSIDE
-// app.js — module order puts the entry's own body last. It stays shell, not
-// core: nothing imports it but app.js, and the loader receives the Response,
-// never the config.
 const HOST_CONFIG_READERS = new Set(['src/app.js', 'src/boot-prefetch.js'])
 const HOST_CONFIG_RE = /['"`]api-doc-config['"`]|\bAPI_DOC_CONFIG\b/
 
@@ -450,11 +331,6 @@ for (const file of srcFiles) {
   }
 }
 
-// Rule 6: version differences are absorbed by normalization and by the 2.0
-// converter. Everywhere else the model is the only truth — a branch on the
-// document's version outside these three files is a second pipeline growing.
-// Reading `sourceVersion` to DISPLAY it stays legitimate: only comparisons and
-// version-flag names are caught.
 const NORMALIZATION = new Set([
   'src/openapi/model.js',
   'src/openapi/loader.js',
@@ -473,11 +349,6 @@ for (const file of srcFiles) {
   }
 }
 
-// --- invariant 19 — the two demo pages carry the same config -----------------
-//
-// index.html and demo/cdn-install.html hand-sync their inline configs; a
-// drifted copy demonstrates the wrong thing silently. Intentional deltas
-// (each spec's docsPages carrier) are exempted inside demo-parity.mjs.
 {
   const { extractDemoConfig, demoConfigDelta } = await import('./health/demo-parity.mjs')
   try {
@@ -491,12 +362,6 @@ for (const file of srcFiles) {
   }
 }
 
-// --- invariant 20 — the runtime dependency set is exactly the pinned one -----
-//
-// §14.2 makes adding a runtime dep a human decision; this makes the decision
-// a two-file commit. Recording the names, not a count, so a swap (drop one,
-// add another) cannot slide through as "same count". Dev dependencies stay
-// unconstrained — they ship nothing.
 {
   const PINNED_RUNTIME_DEPS = [
     '@apidevtools/json-schema-ref-parser',
@@ -516,8 +381,6 @@ for (const file of srcFiles) {
     )
   }
 }
-
-// --- report ------------------------------------------------------------------
 
 if (violations.length) {
   console.error(`check-invariants: ${violations.length} violation(s)`)

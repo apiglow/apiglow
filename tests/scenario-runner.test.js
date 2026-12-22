@@ -24,7 +24,6 @@ const OPS = [
 
 const scenarioOf = (steps) => normalizeScenario({ name: 'S', steps }).scenario
 
-// Fake sender: one response per call, plus a trace of what was sent.
 function fakeSender(responses) {
   const calls = []
   const queue = [...responses]
@@ -82,8 +81,6 @@ describe('chaining', () => {
     expect(results[1].variables.petId).toEqual({ value: '42', sensitive: false })
   })
 
-  // A default is what is used when nothing else provides the value: it sits
-  // under the environment, which sits under the run scope.
   it('uses a scenario input, and lets the environment and an extraction beat it', async () => {
     const scenario = normalizeScenario({
       name: 'S',
@@ -102,8 +99,6 @@ describe('chaining', () => {
       sender: overridden,
     })
     expect(overridden.calls[0].url).toBe('https://api.test/pets/2')
-    // And the run scope beats both, without a shadowing warning: a default
-    // being covered is its normal fate.
     const extracted = fakeSender([{ status: 200 }])
     const results = await runAll(scenario, {
       ops: OPS,
@@ -125,7 +120,6 @@ describe('chaining', () => {
     })
     expect(sender.calls[1].url).toBe('https://api.test/pets/42')
     expect(results[1].warnings).toEqual([{ code: 'variable-shadowed', name: 'petId' }])
-    // Step 1 precedes any extraction: nothing to flag.
     expect(results[0].warnings).toEqual([])
   })
 
@@ -201,8 +195,6 @@ describe('stop and continue', () => {
     expect(results[0].result.error).toBe('TypeError: Failed to fetch')
   })
 
-  // "aborting and failing the step" is the spec's own wording, and it is not
-  // a network failure: the API was never given the time to answer.
   it('separates a step that ran out of time from one the network failed', async () => {
     const sender = fakeSender([{ networkError: 'TimeoutError: signal timed out', aborted: true }])
     const results = await runAll(twoSteps(), { ops: OPS, sender })
@@ -312,14 +304,12 @@ describe('auth injection and initial scope', () => {
         ops: OPS,
         baseUrl: 'https://api.test',
         sender,
-        // What the shell does: injection built from the received variables.
         authInjectionFor: (_op, variables) => ({
           headers: { Authorization: `Bearer ${variables['auth.api']?.value ?? 'none'}` },
         }),
       },
     )
     expect(sender.calls[0].headers.Authorization).toBe('Bearer none')
-    // Step 2 benefits from the token extracted at step 1, without persisting it to the environment.
     expect(sender.calls[1].headers.Authorization).toBe('Bearer s3cr3t')
   })
 
@@ -360,7 +350,6 @@ describe('auth injection and initial scope', () => {
       { ops: OPS, baseUrl: 'https://api.test', sender },
     )
     expect(results[0].extracted[0].sensitive).toBe(true)
-    // The next step's build files it among the values to hide.
     expect(sender.calls[1].used).toContainEqual({
       name: 'auth.token',
       value: 's3cr3t',

@@ -22,7 +22,6 @@ const OPS = [
   },
   {
     id: 'get-pets-petid',
-    // No operationId in the schema: the Arazzo reference goes through the path.
     operationId: null,
     method: 'get',
     path: '/pets/{petId}',
@@ -31,7 +30,6 @@ const OPS = [
   },
 ]
 
-// Frozen scenario (stable step ids): the snapshots must be stable too.
 const SCENARIO = normalizeScenario(
   {
     id: 'onboarding',
@@ -73,13 +71,10 @@ describe('export Arazzo 1.1', () => {
   it('chains steps via runtime expressions rather than variables', () => {
     const doc = toArazzo(SCENARIO, { ops: OPS, sourceUrl: 'https://x/openapi.json' })
     const [create, read] = doc.workflows[0].steps
-    // What step 1 extracts becomes an output…
     expect(create.outputs).toEqual({
       petId: '$response.body#/id',
-      // The dot would break `$steps.x.outputs.auth.session`.
       auth_session: '$response.header.X-Session',
     })
-    // …and step 2 consumes it as such, not as a workflow input.
     expect(read.parameters).toContainEqual({
       name: 'petId',
       in: 'path',
@@ -88,8 +83,6 @@ describe('export Arazzo 1.1', () => {
     expect(doc.workflows[0].inputs.required).toEqual(['auth_bearerAuth', 'ownerName'])
   })
 
-  // 1.1's `in: querystring` (OAS 3.2's construct): a whole query string had no
-  // 1.0 spelling, so this field used to leave the document silently.
   it('exports a whole query string as a querystring parameter', () => {
     const ops = [
       {
@@ -112,7 +105,6 @@ describe('export Arazzo 1.1', () => {
     expect(doc.workflows[0].steps[0].parameters).toContainEqual({
       name: 'filter',
       in: 'querystring',
-      // Same `{{var}}` translation as every other parameter.
       value: 'sort=name&limit={$inputs.max}',
     })
   })
@@ -208,7 +200,6 @@ describe('file and share link', () => {
       steps: [{ id: 's', opId: 'createPet', request: { body: '{"name":"pet 🐈"}' } }],
     }).scenario
     const encoded = encodeScenarioLink(nonAscii)
-    // base64url: nothing to re-encode in a URL.
     expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/)
     const { scenario } = decodeScenarioLink(encoded)
     expect(scenario.name).toBe('Checkout journey 🐈')

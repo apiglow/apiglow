@@ -1,9 +1,5 @@
-// The SPDX License List, version 3.29.0 — license identifiers
-// and exception identifiers, deprecated ones included (they remain valid in an
-// expression) — and the expression grammar over it, read by
-// `license-identifier-spdx` and `info-metadata`. Refresh the list from
-// https://github.com/spdx/license-list-data (json/licenses.json and
-// json/exceptions.json) when a new list is published.
+// SPDX License List 3.29.0, deprecated ids included: they stay valid. Source:
+// https://github.com/spdx/license-list-data (json/licenses.json, json/exceptions.json).
 const SPDX_LICENSES = new Set(
   `0BSD 3D-Slicer-1.0 AAL ADSL AFL-1.1 AFL-1.2 AFL-2.0 AFL-2.1 AFL-3.0 AGPL-1.0
 AGPL-1.0-only AGPL-1.0-or-later AGPL-3.0 AGPL-3.0-only AGPL-3.0-or-later
@@ -160,7 +156,7 @@ export function isSpdxExpression(text) {
   let at = 0
   const peek = () => tokens[at]
   const isOperator = (word) => typeof word === 'string' && OPERATOR.test(word)
-  // SPDX: operators are all upper case or all lower case, never mixed.
+  // SPDX operators are all upper case or all lower case, never mixed.
   const operatorIs = (word, name) => word === name || word === name.toLowerCase()
 
   const license = () => {

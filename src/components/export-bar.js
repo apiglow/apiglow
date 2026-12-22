@@ -10,8 +10,6 @@ import { el, text } from './dom.js'
 import { detailsDropdown } from './dropdown.js'
 import { captureButton } from './scenario-capture.js'
 
-// Export formats (docs/architecture.md §5.7): pure generators from src/export/, redaction
-// enabled by default. Static map format → generation.
 const EXPORT_FORMATS = {
   curl: {
     generate: (entry, opts) => curlFromEntry(entry, opts),
@@ -36,11 +34,6 @@ const EXPORT_FORMATS = {
   },
 }
 
-// Emojis rather than an icon set: zero dependency. The dependency rule
-// (architecture.md §14.2) opened runtime
-// dependencies for spec and format work only — an icon set is neither.
-// The snippet languages bring their own from the registry: a new language is
-// one entry there, and never a format silently rendered without its icon.
 const FORMAT_ICONS = {
   curl: CURL_TARGET.icon,
   ...Object.fromEntries(Object.entries(SNIPPET_LANGUAGES).map(([lang, { icon }]) => [lang, icon])),
@@ -50,19 +43,8 @@ const FORMAT_ICONS = {
   debug: '🧰',
 }
 
-// Format offered by default: the Debug report embeds everything (request, response,
-// context) — the most useful to paste into a ticket or give to an LLM.
 const DEFAULT_FORMAT = 'debug'
 
-// Export bar: format selector (icon dropdown) + options
-// (redaction by default, {{var}} template for snippets) + clipboard copy —
-// all formats paste directly wherever needed, no
-// file download. Shared between history (locked entry) and the
-// try-it (entry rebuilt on every use — hence the getter). refresh()
-// recomputes whatever depends on the current entry. getShareUrl (optional,
-// try-it only): adds a button copying a pre-filled request link.
-// capture (optional): { list, add, getStep } — "Add to a
-// scenario" button, the counterpart of sharing for a sequence of requests.
 export function exportBar(getEntry, { getShareUrl = null, capture = null } = {}) {
   let current = DEFAULT_FORMAT
 
@@ -79,11 +61,7 @@ export function exportBar(getEntry, { getShareUrl = null, capture = null } = {})
     'ul',
     'dropdown-content menu menu-sm bg-base-100 rounded-box border border-base-300 shadow-sm z-10 w-56 p-1',
   )
-  // The bar lives at the bottom of the try-it panel / history detail: opens
-  // upward so the menu stays in the visible area.
   const dropdown = detailsDropdown('dropdown-top', summary, menu)
-  // Two dropdowns coexist in the bar (format, capture): each one
-  // identifies itself unambiguously.
   dropdown.details.dataset.formatPicker = ''
 
   const itemButtons = {}
@@ -116,10 +94,7 @@ export function exportBar(getEntry, { getShareUrl = null, capture = null } = {})
   templateLabel.title = t('export.templateHelp')
 
   const refresh = () => {
-    // Template mode only makes sense if the entry has memorized its variables.
     templateToggle.disabled = !getEntry()?.usedVariables?.length
-    // Template mode applies to all snippet formats (plain text where
-    // {{var}} keeps its meaning), not to structured formats (Postman, HAR…).
     templateLabel.classList.toggle('hidden', current !== 'curl' && !SNIPPET_LANGUAGES[current])
   }
 

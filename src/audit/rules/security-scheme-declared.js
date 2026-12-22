@@ -1,6 +1,3 @@
-// A Security Requirement names a scheme that `components.securitySchemes`
-// does not define: the operation looks protected, but the app has no scheme to
-// build a credentials cartouche from, and nothing is ever sent.
 export const securitySchemeDeclared = {
   id: 'security-scheme-declared',
   category: 'correctness',
@@ -28,7 +25,6 @@ export const securitySchemeDeclared = {
 
 function* requirementNames(security) {
   for (const requirement of Array.isArray(security) ? security : []) {
-    // `{}` is the legal way to say "auth optional here": no name, no check.
     if (!requirement || typeof requirement !== 'object') continue
     yield* Object.keys(requirement)
   }

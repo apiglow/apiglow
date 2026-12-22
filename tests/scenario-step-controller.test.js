@@ -2,9 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { normalizeScenario } from '../src/scenarios/model.js'
 import { createStepController } from '../src/scenarios/step-controller.js'
 
-// Step-by-step driven without a browser: the panel, the banner, and the report are
-// spies, and "the user sends" is a function call.
-
 const OPS = [
   { id: 'createPet', method: 'post', path: '/pets', parameters: [], requestBody: null },
   {
@@ -51,8 +48,6 @@ function harness({ scenario = SCENARIO } = {}) {
     onFinish: (info) => finished.push(info),
     onError: (err) => finished.push(err),
   })
-  // Waiting for the next state pushed to the banner: the controller is asynchronous
-  // (the generator runs on microtasks), nothing is instantaneous.
   const settled = async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve()
   }
@@ -76,7 +71,6 @@ describe('guided step-by-step', () => {
     h.controller.start(h.scenario)
     await h.settled()
 
-    // Step 1 loaded into the panel, waiting for the user.
     expect(h.state()).toMatchObject({ index: 0, total: 2, awaiting: true, op: { id: 'createPet' } })
     expect(h.loaded[0]).toMatchObject({ opId: 'createPet', stepId: 'a' })
     expect(h.pushed).toHaveLength(0)
@@ -96,7 +90,6 @@ describe('guided step-by-step', () => {
     h.controller.decide('next')
     await h.settled()
     expect(h.state()).toMatchObject({ index: 1, awaiting: true, op: { id: 'getPet' } })
-    // The panel receives the run scope: the {{petId}} of step 2 resolves.
     expect(h.loaded.at(-1).variables).toEqual({ petId: { value: '42', sensitive: false } })
   })
 
@@ -121,11 +114,8 @@ describe('guided step-by-step', () => {
 
     h.controller.decide('skip')
     await h.settled()
-    // Step 2 was waiting for the value extracted by the one we just skipped:
-    // it is blocked, and says so, rather than proceeding with a literal (§11).
     expect(h.state()).toMatchObject({ index: 1, awaiting: false })
     expect(h.state().result).toMatchObject({ status: 'blocked', reason: 'missing-variables' })
-    // No result for the skipped step itself: it was never run.
     expect(h.pushed.map((r) => r.stepId)).toEqual(['b'])
   })
 
@@ -158,7 +148,6 @@ describe('guided step-by-step', () => {
     expect(h.controller.active).toBe(false)
     expect(h.shown.at(-1)).toBeNull()
     expect(h.finished).toContain('report-end')
-    // The draft snapshotted at launch is returned to the shell.
     expect(h.finished.at(-1)).toMatchObject({ draft: { opId: 'listPets' }, wrapUp: true })
   })
 
@@ -174,14 +163,12 @@ describe('guided step-by-step', () => {
 
   it('blocks a step whose variable is missing, without sending anything', async () => {
     const h = harness()
-    // Step 2 alone: {{petId}} is produced by no one.
     const orphanScope = normalizeScenario({
       name: 'X',
       steps: [{ id: 'b', opId: 'getPet', request: { path: { petId: '{{petId}}' } } }],
     }).scenario
     h.controller.start(orphanScope)
     await h.settled()
-    // Nothing was loaded for sending: the result arrives directly.
     expect(h.state()).toMatchObject({ awaiting: false })
     expect(h.state().result).toMatchObject({ status: 'blocked', reason: 'missing-variables' })
   })
@@ -196,8 +183,6 @@ describe('guided step-by-step', () => {
 
     h.controller.decide('provide', { variables: { petId: { value: '77', sensitive: false } } })
     await h.settled()
-    // The step starts over, and the panel receives the entered value as if
-    // it were an extraction.
     expect(h.state()).toMatchObject({ index: 1, awaiting: true })
     expect(h.loaded.at(-1).variables).toEqual({ petId: { value: '77', sensitive: false } })
   })
@@ -209,14 +194,11 @@ describe('guided step-by-step', () => {
     await h.send({ status: 201, body: '{"id":42}' })
     expect(h.state().variables).toEqual({ petId: { value: '42', sensitive: false } })
 
-    // Resending the same step with a different body, with no decision in between.
     await h.send({ status: 201, body: '{"id":99}' })
     expect(h.state()).toMatchObject({ index: 0, awaiting: false })
     expect(h.state().result).toMatchObject({ status: 'ok', stepId: 'a' })
     expect(h.state().variables).toEqual({ petId: { value: '99', sensitive: false } })
-    // Only one result per step in the report: the second replaces the first.
     expect(h.pushed.map((r) => r.stepId)).toEqual(['a', 'a'])
-    // And the resend's history entry still belongs to the run.
     expect(h.controller.decorateEntry('createPet')).toMatchObject({
       scenario: { stepId: 'a', stepIndex: 0 },
     })
@@ -238,7 +220,6 @@ describe('guided step-by-step', () => {
     expect(foreign).toBe(false)
     expect(h.state()).toMatchObject({ index: 0, awaiting: true })
     expect(h.pushed).toHaveLength(0)
-    // And nothing about that send gets tagged with the run.
     expect(h.controller.decorateEntry('listPets')).toBeNull()
     expect(h.controller.decorateEntry('createPet')).toMatchObject({
       scenario: { stepId: 'a', stepIndex: 0 },

@@ -3,9 +3,6 @@ import { toLlmsFullText } from '../src/export/llms-full.js'
 import { bakedUrls } from '../src/export/site-layout.js'
 import { normalizeScenario } from '../src/scenarios/model.js'
 
-// Minimal but representative model: info with description, two operations
-// (one without a summary), Markdown pages — the snapshot pins down the full
-// structure of the file (header, separators, order).
 const model = {
   sourceVersion: '3.1.0',
   info: {
@@ -70,10 +67,6 @@ const model = {
   ],
 }
 
-// Two declared scenarios (docs/scenario-handoff.md §3.3), one per emission
-// mode: the first is written in our envelope and its recipe is generated from
-// the schema URL, the second is an Arazzo document its author wrote and which
-// is published as it stands.
 const DECLARED_ARAZZO = {
   arazzo: '1.1.0',
   info: { title: 'Cleanup', version: '3.2.0' },
@@ -137,8 +130,6 @@ describe('llms-full.txt export', () => {
     ).toMatchSnapshot()
   })
 
-  // The order of the map (§3.3): a workflow reads as the guide to a sequence of
-  // endpoints, and the endpoints it names come after it.
   it('places the workflows after the pages and before the operations', () => {
     const out = toLlmsFullText(model, {
       pages: [{ title: 'Guides', content: '# Getting started\n' }],
@@ -149,9 +140,6 @@ describe('llms-full.txt export', () => {
     expect(out.indexOf('# Workflow: Adopt a pet')).toBeLessThan(out.indexOf('# List pets'))
   })
 
-  // Doctrine §2: `sourceDescriptions` generated from an inline schema names a
-  // document no runner can fetch, so no recipe is emitted — while a declared
-  // one carries its own and was runnable before we read it.
   it('generates no recipe without a schema URL, and publishes a declared one anyway', () => {
     const out = toLlmsFullText(model, { scenarios })
     expect(out).toContain('# Workflow: Adopt a pet')
@@ -160,8 +148,6 @@ describe('llms-full.txt export', () => {
     expect(out.match(/## Arazzo recipe/g)).toHaveLength(1)
   })
 
-  // The authored document travels whole, whatever we made of it: what is
-  // published is the file its author owns, not our reading of it.
   it('serializes a declared Arazzo document as JSON, as it stands', () => {
     const out = toLlmsFullText(model, { scenarios: [scenarios[1]] })
     expect(out).toContain(JSON.stringify(DECLARED_ARAZZO, null, 2))
@@ -176,9 +162,6 @@ describe('llms-full.txt export', () => {
     expect(out.trim().endsWith('```')).toBe(false)
   })
 
-  // docs/seo.md §4: an agent answering out of this file holds the whole
-  // documentation and not one address to cite — the baked install is the only
-  // one that has any, so the lines appear with the mapper and never without.
   it('names the page each section was baked to, when there is one', () => {
     const urls = bakedUrls('https://docs.example.com/api/index.html', { ext: 'html' })
     const out = toLlmsFullText(model, {
@@ -215,7 +198,6 @@ describe('llms-full.txt export', () => {
     }
     const out = toLlmsFullText(withWebhook)
     expect(out).toContain('# Webhook: Pet adopted')
-    // Webhooks come after the last operation.
     expect(out.indexOf('# Webhook:')).toBeGreaterThan(out.indexOf('/pets/{petId}'))
   })
 

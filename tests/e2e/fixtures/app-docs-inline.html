@@ -1,9 +1,4 @@
 <!doctype html>
-<!-- Host page for the inline docs-pages suite (docs/docs-pages.md §2.6): an
-     installation that can serve NO file next to index.html — a doc behind a
-     login, an app serving a single route. Every page's body is carried by this
-     file, either by a <script> of a non-executable type or by the config
-     itself. Nothing here fetches a docs file, which the suite asserts. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -11,8 +6,8 @@
     <title>E2E inline docs pages — ApiGlow</title>
   </head>
   <body>
-    <!-- Indented like the markup around it, on purpose: the loader removes the
-         common indentation, without which every line would be a code block. -->
+    <!-- Indented on purpose: the loader must remove the common indentation, or every
+         line becomes a code block. -->
     <script type="text/markdown" id="doc-guide">
       # Carried guide
 
@@ -38,7 +33,6 @@
         - kept relative to its parent
     </script>
 
-    <!-- `type` says what it holds, so the config needs no `format`. -->
     <script type="text/html" id="doc-notes">
       <h1>Carried notes</h1>
       <p>Authored as HTML, sanitized like anything else external.</p>

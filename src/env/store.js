@@ -1,15 +1,9 @@
-// Prefs scoped per spec: in multi-spec, each spec has its own environments —
-// two specs declaring a scheme with the same name (bearerAuth) never share an
-// auth.X variable, so no token leakage between APIs.
 import { readSpecPref, writeSpecPref } from '../storage/prefs.js'
 import { normalizeEnvColor } from './colors.js'
 
 const KEY_LIST = 'environments'
 const KEY_SELECTED = 'environment.selected'
 
-// Converts from the host config format ({ variables: { k: { value, sensitive } },
-// defaultHeaders: { k: v } }) to the internal array-based format — stable order
-// for editing and modifiable names without overwriting other keys.
 export function normalizeConfigEnvironment(raw) {
   return {
     id: crypto.randomUUID(),
@@ -28,30 +22,15 @@ export function normalizeConfigEnvironment(raw) {
   }
 }
 
-// What to call an environment in a control that has to fit on one line. A name
-// is optional in the editor, so the fallbacks are what keeps a switcher entry,
-// an option or a button label from rendering as an empty string.
 export function envLabel(env) {
   return env.name || env.baseUrl || env.id.slice(0, 8)
 }
 
-// CRUD + localStorage persistence + current selection. EventTarget: the UI
-// subscribes to 'change' rather than knowing about mutations one by one.
 export class EnvStore extends EventTarget {
   #envs = []
   #selectedId = null
   #locked = false
 
-  // localStorage is authoritative on environment content, but an
-  // environment declared in config and absent from storage (unknown name) is
-  // added: without this, changing schema/config after a first session would
-  // never make new environments appear.
-  //
-  // In locked mode (environmentsLocked), it's the opposite: the config
-  // is authoritative on the set of environments and their structure; storage
-  // only keeps runtime state — ids (selection stability), variable
-  // values (OAuth tokens, entered clientId) and variables created at
-  // runtime — reapplied by environment name.
   constructor(configEnvironments = [], { locked = false } = {}) {
     super()
     this.#locked = locked
@@ -99,11 +78,6 @@ export class EnvStore extends EventTarget {
     return this.#locked
   }
 
-  // Whether a runtime value entered in the UI has somewhere to land. With no
-  // environment selected there still is: the write creates one. Locked mode is
-  // the only dead end — the config owns the set, nothing may be added to it.
-  // Read by every surface that offers such a write, so the field's enabled
-  // state and the writer's willingness to create can never drift apart.
   get writable() {
     return Boolean(this.selected()) || !this.#locked
   }
@@ -116,9 +90,6 @@ export class EnvStore extends EventTarget {
     return this.#envs.find((e) => e.id === id) ?? null
   }
 
-  // History entries only retain the environment name: their badge
-  // color is resolved at display time, on the env carrying that name
-  // (env deleted or renamed since → neutral badge).
   colorOfName(name) {
     return this.#envs.find((e) => e.name === name)?.color ?? null
   }
@@ -178,9 +149,7 @@ export class EnvStore extends EventTarget {
     else this.#emit()
   }
 
-  // Creates or updates a variable (obtained OAuth token, clientId entered in
-  // the credentials form). `sensitive` only applies on creation: an
-  // explicit choice made in the environment manager is never overwritten.
+  // `sensitive` applies on creation only: an update must not overwrite the user's choice.
   setVariable(envId, name, value, { sensitive = false } = {}) {
     const env = this.get(envId)
     if (!env || !name) return
@@ -191,7 +160,6 @@ export class EnvStore extends EventTarget {
     this.#emit()
   }
 
-  // Object view for interpolation: { name: { value, sensitive } }.
   variablesOf(env = this.selected()) {
     const out = {}
     for (const v of env?.variables ?? []) {

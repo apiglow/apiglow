@@ -1,16 +1,3 @@
-// `allOf` is one value meeting every member at once — for objects, a value
-// carrying the properties of all of them. The model keeps the composition as
-// written (the schema view shows its members); what builds a value — a sample,
-// the try-it's prefill, its form fields — needs the one object it describes.
-// Without this, `allOf: [Pet, { properties: { owner } }]` prefilled `Pet`'s
-// fields alone, and a form body built that way had no field at all.
-//
-// Merged when every member is an object, or itself an `allOf` of objects: the
-// properties in member order (a later declaration of a name wins, `required`
-// if any member requires it), then the composite's own. Anything else — a
-// member of another type, a cycle, a depth past the budget (rule 7) — returns
-// null, and the caller keeps reading the composite as before.
-
 const MAX_DEPTH = 8
 
 export function mergeAllOf(schema, ancestors = new Set()) {

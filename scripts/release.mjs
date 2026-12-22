@@ -1,11 +1,3 @@
-// `npm run release <version>` — everything that happens before a tag exists.
-//
-// The tag is the only publish trigger (.github/workflows/release.yml), so this
-// script's whole job is to make the commit that tag will point at trustworthy:
-// refuse a working tree that is not ready, promote the changelog, bump, sync
-// every pinned version, run the gates that cost seconds, then commit, tag and
-// push. The browser matrix is not re-run here — CI runs it on the tag, and a
-// red tag publishes nothing.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,7 +32,6 @@ function run(cmd, cmdArgs, { capture = false, allowFailure = false } = {}) {
 
 const git = (...cmdArgs) => run('git', cmdArgs, { capture: true }).out
 
-// Enough of semver to refuse going backwards; the registry is the real arbiter.
 function isNewer(next, current) {
   const parse = (v) => {
     const [core, pre = ''] = v.split('-')
@@ -52,7 +43,6 @@ function isNewer(next, current) {
     if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i]
   }
   if (a.pre === b.pre) return false
-  // Same core: a release outranks its own prereleases, and rc.2 outranks rc.1.
   if (!a.pre || !b.pre) return !a.pre
   return a.pre.localeCompare(b.pre, 'en', { numeric: true }) > 0
 }
@@ -65,8 +55,6 @@ const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const tag = `v${version}`
 const distTag = version.includes('-') ? 'next' : 'latest'
 
-// --- preconditions ----------------------------------------------------------
-
 if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') die('not on main')
 if (git('status', '--porcelain')) die('working tree is dirty', 'commit or stash first')
 
@@ -77,11 +65,6 @@ if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) {
 }
 if (git('tag', '--list', tag)) die(`tag ${tag} already exists`)
 
-// The floor is what the registry holds, never package.json: a number prepared
-// locally and never shipped commits nobody, and stepping back from it to
-// rehearse it as an `-rc` is exactly the intended move — `0.1.0-rc.1` precedes
-// `0.1.0` in semver, so a floor read from the working tree would forbid its own
-// rehearsal.
 console.log(`→ npm view ${pkg.name} versions`)
 const registry = run('npm', ['view', pkg.name, 'versions', '--json'], {
   capture: true,
@@ -96,10 +79,6 @@ if (highest && !isNewer(version, highest)) {
   die(`${version} is not newer than ${highest}, the highest version on npm`)
 }
 
-// --- the release commit -----------------------------------------------------
-
-// A prerelease rehearses the notes of the version it precedes: the Unreleased
-// section stays where it is and is what the GitHub prerelease quotes.
 if (distTag === 'latest') {
   console.log('→ CHANGELOG.md')
   try {
@@ -117,8 +96,6 @@ if (version !== pkg.version) {
 console.log('→ sync-version')
 run('node', ['scripts/sync-version.mjs'])
 
-// --- gates ------------------------------------------------------------------
-
 const GATES = [
   ['npx', ['biome', 'ci']],
   ['npm', ['test']],
@@ -134,8 +111,6 @@ for (const [cmd, cmdArgs] of GATES) {
   const { ok } = run(cmd, cmdArgs, { allowFailure: true })
   if (!ok) die(`${cmd} ${cmdArgs.join(' ')} failed`, 'nothing was committed — `git checkout -- .`')
 }
-
-// --- commit, tag, push ------------------------------------------------------
 
 run('git', ['add', '-u'])
 run('git', ['commit', '-m', `chore(release): ${version}`])

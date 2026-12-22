@@ -1,14 +1,7 @@
-// File length, and where the length actually sits.
-//
-// A 2000-line file made of forty 50-line functions is not the same debt as
-// one made of a single 1200-line function, so every flagged file reports
-// its longest function and how many declarations nest inside it.
 import { headline, read, section, walk } from './lib.mjs'
 
 const FLAG = 800
 
-// A function-ish opener: `function name(`, `const name = (…) =>`, or a
-// class method — anything but a control-flow block.
 const OPENER =
   /^(\s*)(?:export\s+)?(?:(?:async\s+)?function\*?\s+([\w$]+)|(?:const|let)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\*?\s*)?\(|(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?(#?[\w$]+)\s*\()/
 const CONTROL = /^(?:if|for|while|switch|catch|do|return|else|await|typeof)$/
@@ -17,10 +10,6 @@ function declarations(lines) {
   const out = []
   for (const [i, line] of lines.entries()) {
     const head = line.trimEnd()
-    // A signature too long for one line ends on the parameter's `(`, and the
-    // brace only arrives on the `) {` line Biome puts back at the declaration's
-    // own indent. Missing that form hides exactly the functions this detector
-    // exists to find — the longest ones are the ones with the most parameters.
     const wrapped = head.endsWith('(')
     if (!head.endsWith('{') && !wrapped) continue
     const m = OPENER.exec(line)
@@ -29,16 +18,12 @@ function declarations(lines) {
     const indent = m[1]
     let body = i
     if (wrapped) {
-      // `foo(` also opens a call spanning several lines. Only a declaration
-      // reaches `) {`; a call's first same-indent `)` closes on `)` or `),`.
+      // `foo(` also opens a multi-line call; only a declaration closes on `) {`.
       const paren = lines.findIndex((l, j) => j > i && l.startsWith(`${indent})`))
       if (paren < 0 || lines[paren].trimEnd() !== `${indent}) {`) continue
       body = paren
-      // The bare `name(…) {` branch also matches `setTimeout(() => {`, a call
-      // taking a callback. A declaration closes its parameter list first.
+      // `setTimeout(() => {` matches OPENER too; a declaration closes its parameter list first.
     } else if (m[4] && !head.endsWith(') {')) continue
-    // The body ends on the first line closing at the declaration's indent —
-    // `}` alone, but also `},` for an object member and `})` for an argument.
     const closer = `${indent}}`
     let end = lines.length - 1
     for (let j = body + 1; j < lines.length; j++) {
@@ -58,7 +43,6 @@ let total = 0
 for (const file of files) {
   const text = read(file)
   const lines = text.split('\n')
-  // `wc -l` semantics: a trailing newline doesn't open a line.
   const count = text.endsWith('\n') ? lines.length - 1 : lines.length
   total += count
   if (count <= FLAG) continue

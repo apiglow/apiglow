@@ -4,12 +4,6 @@ import { loadApiModel, SchemaLoadError } from '../src/openapi/loader.js'
 import { effectiveBaseUrl } from '../src/openapi/request-builder.js'
 import { serverUrl } from '../src/openapi/servers.js'
 
-// The four input formats the app claims for the schema document
-// (docs/registry/specs-registry.md): OpenAPI 3.x and Swagger 2.0, each
-// serialized as JSON or YAML. The inline path is covered by
-// loader-inline.test.js; this file covers the URL path, where the format is
-// not chosen by us but guessed by ref-parser from the URL.
-
 const YAML_31 = [
   'openapi: 3.1.0',
   'info:',
@@ -60,8 +54,6 @@ const YAML_SWAGGER_2 = [
   '          description: ok',
 ].join('\n')
 
-// One stub for both fetches loadApiModel makes: its own classification fetch,
-// then ref-parser's through `fetchHttpResolver`.
 function serve(body, status = 200) {
   const fetchMock = vi.fn(async () =>
     status === 200
@@ -88,7 +80,6 @@ describe('loadApiModel', () => {
     expect(model.info.title).toBe('Remote YAML')
     const schema = model.operations[0].responses[0].contents[0].schema
     expect(schema.properties.map((p) => p.name)).toEqual(['name'])
-    // The audit's raw shape keeps its `$ref`s, as on the inline path.
     expect(source.paths['/pets'].get.responses['200'].content['application/json'].schema).toEqual({
       $ref: '#/components/schemas/Pet',
     })
@@ -100,12 +91,6 @@ describe('loadApiModel', () => {
     expect(model.info.title).toBe('Remote YAML')
   })
 
-  // The common real-world case: a spec served from a route rather than a file
-  // (`/v3/api-docs`, `/openapi`). ref-parser picks its parser from the URL
-  // extension, and there is none — it then falls back to trying every parser
-  // in order, JSON first, so YAML still lands. This test is what guards that
-  // fallback: were it to go, an extension-less YAML spec would parse as text
-  // and surface as `invalid-schema` with nothing pointing at the cause.
   it('reads YAML served from an extension-less URL', async () => {
     serve(YAML_31)
     const { model } = await loadApiModel('https://api.example.com/v3/api-docs')
@@ -125,7 +110,6 @@ describe('loadApiModel', () => {
       code: 'http',
       detail: { status: 404 },
     })
-    // Neither JSON nor YAML: an unclosed flow mapping is malformed in both.
     serve('{ nope')
     await expect(loadApiModel('https://api.example.com/openapi.yaml')).rejects.toMatchObject({
       code: 'malformed',
@@ -148,7 +132,6 @@ describe('loadApiModel', () => {
     })
   })
 
-  // The host's `openapi.url` is handed over as written, relative to the page.
   it('reads $self and resolves relative URLs against the document under a page-relative URL', async () => {
     vi.stubGlobal('location', { href: 'https://docs.example.com/guide/index.html' })
     serve(
@@ -177,14 +160,10 @@ describe('loadApiModel', () => {
   })
 })
 
-// The strict read failed: the loader reads the text it already has
-// (docs/architecture.md §14.21).
 describe('loadApiModel on a text the strict read refuses', () => {
   const broken = new URL('fixtures/broken/', import.meta.url)
   const text = (name) => readFileSync(new URL(name, broken), 'utf8')
 
-  // A `|+` block whose only line is blank: valid YAML that ref-parser's parser
-  // refuses, and the shape of the OpenAI description.
   it('opens a valid YAML document the strict parser refused, with no problem', async () => {
     serve(text('keep-chomp.yaml'))
     const { model, problems } = await loadApiModel('https://api.example.com/openapi.yaml')
@@ -207,7 +186,6 @@ describe('loadApiModel on a text the strict read refuses', () => {
     ])
   })
 
-  // The CLI's seam: it reads the file, the core never touches the disk.
   it('reads the text handed over for a file: URL', async () => {
     const url = new URL('dup-key.yaml', broken)
     const { model, problems } = await loadApiModel(url.href, { body: text('dup-key.yaml') })

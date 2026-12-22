@@ -124,7 +124,9 @@ browser.
     A declared document that is not an overlay, or over decision 7's cap, is
     refused and named in the diagnostics — never applied, never stored.
     Decision 9 is untouched: this is a starting point, not a veto. Nothing
-    here lets a host keep a patch on a reader who removes it.
+    here lets a host keep a patch on a reader who removes it. The `apiglow`
+    commands (`audit`, `bake`) ignore it: they read the documentation as
+    published.
 
 ## 3. The editor
 

@@ -1,18 +1,6 @@
 import { placeOf } from '../locate.js'
 import { pointer } from '../pointer.js'
 
-// A server URL variable with no valid value (OAS 3.x, Server and Server
-// Variable Objects): a `{name}` with no `variables` entry — nothing to
-// substitute, in any tool — a `default` outside its own `enum`, an `enum` with
-// nothing in it (3.1+: MUST and MUST NOT, where 3.0 only says SHOULD). Code
-// generators refuse such a server or emit a base URL that cannot work; this
-// documentation's base URL keeps the literal braces, and every request the
-// try-it builds on it goes nowhere.
-//
-// Every Server Object the document holds: root, Path Item, Operation, a
-// Link's `server`. A variable declared but unused costs nothing and is not
-// reported; an undeclared one is reported once, however often the URL uses
-// it. Whether the URL is a URL template at all is `server-url-form`'s.
 const TEMPLATE = /\{([^{}]+)\}/g
 
 export const serverVariables = {

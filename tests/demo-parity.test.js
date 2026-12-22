@@ -4,11 +4,6 @@ import { demoConfigDelta, extractDemoConfig } from '../scripts/health/demo-parit
 
 const page = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8')
 
-// Invariant 19 (docs/registry/app-health-registry.md): the two demo pages
-// hand-sync one config. The green half proves the exemptions are wide enough
-// for the intentional deltas; the red half proves the guard actually sees a
-// mutation — a parity check that flags nothing is indistinguishable from one
-// that checks nothing.
 describe('demo config parity', () => {
   const dev = () => extractDemoConfig(page('index.html'))
   const cdn = () => extractDemoConfig(page('demo/cdn-install.html'))

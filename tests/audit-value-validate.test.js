@@ -120,7 +120,6 @@ describe('validateValue — keywords', () => {
       keyword: 'required',
       at: '$.x.y',
     })
-    // Same depth on both sides: no branch is the one meant.
     expect(failure({ 'a.b[c': 'no', x: 'flat' }, schema)).toMatchObject({
       keyword: 'anyOf',
       at: '$',

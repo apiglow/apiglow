@@ -1,30 +1,5 @@
-// The CI hand-off (docs/scenario-handoff.md §4): the job a reader pastes into
-// their own pipeline so this scenario's Arazzo document runs on a schedule.
-// Scheduling is structurally impossible in a front-end product — this hands the
-// work to the CI the reader already has, and to the runners the ecosystem
-// already runs Arazzo in. Pure generators, snapshot-tested (rule 12).
-//
-// Three contracts here are somebody else's: each runner's CLI, each runner's
-// declared Arazzo revision, and the two platforms' YAML. `CI_RUNNERS` gathers
-// the first two in one table for the reason `MCP_BRIDGES` is one table — one
-// place to fix when a project moves, each entry verified against that project's
-// own documentation.
-//
-// The support check is deliberately mechanical: a runner declares the revision
-// its own documentation claims, constructs declare the revision that introduced
-// them, and a gap is the comparison of the two. Claiming more than a project
-// states about itself would be inventing a contract we do not own — and a
-// declared Arazzo document (§2.1) is checked as it stands, which is the only
-// honest thing to do with a file we did not write.
-//
-// A snippet never embeds a value (rule 12): what a workflow input needs travels
-// as a name, wired to the platform's own secret store.
-
 import { slugify } from '../openapi/model.js'
 
-// Each runtime carries its own GitHub setup step: a third one in any other
-// language would otherwise fall into the `else` of a two-way branch and emit a
-// job that installs Python.
 const NODE = {
   version: '22',
   image: 'node:22',
@@ -45,8 +20,6 @@ export const CI_RUNNERS = [
     id: 'redocly-respect',
     name: 'Redocly Respect',
     docs: 'https://redocly.com/docs/respect/commands/respect',
-    // What the project's own documentation states it reads. Empty = it states
-    // nothing, which the panel reports rather than resolving either way.
     arazzo: '1.0.1',
     runtime: NODE,
     command: ({ file, workflowId, inputs }) => [
@@ -64,8 +37,7 @@ export const CI_RUNNERS = [
     command: ({ file, workflowId, inputs }) => [
       `arazzo-runner execute-workflow ${file}`,
       ...(workflowId ? [`--workflow-id ${workflowId}`] : []),
-      // One JSON object rather than repeated flags, the shape this CLI takes.
-      // Double quotes outside so the shell still expands the variables inside.
+      // Double quotes outside: the shell must expand the variables inside the JSON.
       ...(inputs.length
         ? [
             `--inputs "{${inputs.map(({ input, env }) => `\\"${input}\\": \\"$${env}\\"`).join(', ')}}"`,
@@ -77,9 +49,6 @@ export const CI_RUNNERS = [
 
 export const CI_PLATFORMS = ['github', 'gitlab']
 
-// Constructs and the Arazzo revision that introduced them. A runner reading an
-// earlier revision will not execute them — the gap the panel names, one warning
-// per construct, without guessing at anyone's roadmap.
 const CONSTRUCT_SINCE = { selectorOutputs: '1.1.0' }
 
 function compareVersions(a, b) {
@@ -95,9 +64,6 @@ function compareVersions(a, b) {
   return 0
 }
 
-// A Selector Object output (`{ context, selector, type }`) is 1.1's only shape
-// for a query extraction — the very thing `toArazzo` emits for one, so this is
-// not a hypothetical construct in documents we generate.
 function constructsUsed(document) {
   const used = new Set()
   const scan = (outputs) => {
@@ -112,11 +78,6 @@ function constructsUsed(document) {
   return [...used]
 }
 
-// The workflow this scenario is: an entry declaring an Arazzo document holds
-// one scenario per workflow, and the loader's id is the `workflowId` — prefixed
-// with the entry id when two documents claimed the same one. Nothing matching
-// means the id was derived rather than claimed: the job runs the first
-// workflow, and says so.
 function selectWorkflow(document, scenarioId) {
   const workflows = document?.workflows ?? []
   if (!workflows.length) return { workflow: null, guessed: false }
@@ -128,11 +89,6 @@ function selectWorkflow(document, scenarioId) {
   return { workflow: workflows[0], guessed: workflows.length > 1 }
 }
 
-// What the caller must provide for the workflow to run: its declared `required`
-// inputs, or — for a document that declares none — every input carrying no
-// default. This is the list the prerequisites panel already computes on our
-// side of the same workflow; here it is read off the document, because that is
-// what the runner binds.
 function requiredInputs(workflow) {
   const schema = workflow?.inputs
   if (Array.isArray(schema?.required)) return schema.required.map(String)
@@ -141,8 +97,6 @@ function requiredInputs(workflow) {
     .map(([name]) => name)
 }
 
-// An input name is free-form; an environment variable is not. Two names
-// sanitizing alike would silently share one value, so the second gets a rank.
 function secretNames(inputs) {
   const used = new Set()
   return inputs.map((input) => {
@@ -159,20 +113,12 @@ function secretNames(inputs) {
   })
 }
 
-// YAML scalar: bare when the value is made of characters YAML reads as text,
-// single-quoted otherwise — a URL carries a colon, and a title may carry
-// anything.
 function yamlText(value) {
   const text = String(value ?? '')
   if (/^[A-Za-z0-9][A-Za-z0-9 _./-]*$/.test(text)) return text
   return `'${text.replaceAll("'", "''")}'`
 }
 
-// The file the runner is pointed at. Committed: the path the panel names, which
-// works for every install, baked or not — and a workflow file in a PR is the
-// diffable artifact the whole design aims at. Fetched: the document the host
-// already serves, downloaded into the job's working directory, keeping the
-// extension it is served under since a runner reads both JSON and YAML.
 function fetchedName(url) {
   return /\.ya?ml($|[?#])/i.test(String(url)) ? 'scenario.arazzo.yaml' : 'scenario.arazzo.json'
 }
@@ -190,8 +136,6 @@ function githubSnippet({ runner, jobName, slug, file, command, secrets, url, doc
     '    runs-on: ubuntu-latest',
     '    steps:',
   ]
-  // Nothing is checked out when the document is fetched: the job reads no file
-  // of the repository at all.
   if (!url) lines.push('      - uses: actions/checkout@v4')
   lines.push(
     `      - uses: ${runner.runtime.action}`,
@@ -233,26 +177,11 @@ function gitlabSnippet({ runner, slug, file, command, secrets, url, documentFile
   )
   if (url) lines.push(`    - curl -fsSL ${yamlText(url)} -o ${documentFile}`)
   for (const install of runner.runtime.install) lines.push(`    - ${install}`)
-  // One line per script entry: a YAML sequence item carries no backslash
-  // continuation, so the command that GitHub spreads over several lines is
-  // joined here.
+  // Joined on one line: a plain YAML sequence item has no backslash continuation.
   lines.push(`    - ${command.join(' ')}`)
   return `${lines.join('\n')}\n`
 }
 
-// → { snippet, file, documentPath, secrets, warnings, workflowId }
-//
-// `document`: the Arazzo document this scenario publishes — the authored one
-// when the config declared it, the generated one otherwise (`publishedArazzo`).
-// No document, no snippet: an install with no published schema has nothing a
-// runner could fetch, and the panel is absent rather than wrong (§2).
-// `url`: the address the config states for a declared Arazzo document, already
-// served by the host — the single-source case, where nothing has to be
-// committed. Empty otherwise.
-// `authored`: the document is the author's own, not one we generated.
-//
-// Warnings are codes with their parameters, translated by the caller — the
-// contract the importers and the MCP export already share.
 export function toCiSnippet(
   document,
   {
@@ -266,8 +195,7 @@ export function toCiSnippet(
 ) {
   const runner = CI_RUNNERS.find((candidate) => candidate.id === runnerId) ?? CI_RUNNERS[0]
   const slug = slugify(name) || slugify(scenarioId) || 'scenario'
-  // A job id starts with a letter or an underscore on GitHub's side; a scenario
-  // named "2FA login" slugifies to something that does not.
+  // A GitHub job id must start with a letter or `_`.
   const jobId = /^[A-Za-z_]/.test(slug) ? slug : `run-${slug}`
   const documentPath = `arazzo/${slug}.arazzo.json`
   const documentFile = url ? fetchedName(url) : documentPath
@@ -279,8 +207,6 @@ export function toCiSnippet(
     inputs: secrets,
   })
 
-  // Every warning names the runner it is about: the panel switches runners
-  // under the same list, and a gap belongs to the one selected.
   const warnings = []
   if (!runner.arazzo) warnings.push({ code: 'versionUnstated', runner: runner.name })
   else if (compareVersions(document.arazzo, runner.arazzo) > 0) {

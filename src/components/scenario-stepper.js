@@ -5,20 +5,10 @@ import { markdownBlock } from './markdown.js'
 import { methodBadgeClass } from './method-colors.js'
 import { stepReportBlock } from './scenario-report.js'
 
-// Guided step-by-step bar (docs/scenarios.md §5.3): placed above the try-it
-// (so in the bottom sheet on mobile — it's the same DOM), it says where we
-// are, what needs to be done, then the step's verdict.
-//
-// No execution logic here: the controller (shell) pushes a state and
-// receives a decision. The real Send button remains the try-it's — the
-// bar never duplicates the action.
 class ScenarioStepper extends HTMLElement {
   #state = null
-  // (kind, payload) => void with kind ∈ prev | skip | quit | next | retry |
-  // continue | resume | stop | provide (payload: variables entered by hand).
   onDecision = null
 
-  // null = no run in progress: the bar disappears.
   set state(state) {
     this.#state = state
     this.#render()
@@ -40,8 +30,6 @@ class ScenarioStepper extends HTMLElement {
     const { index, total, step, op, result, awaiting } = state
     const progress = el('progress', 'progress progress-primary h-1')
     progress.max = total
-    // A step awaiting send isn't done yet: the bar shows what's
-    // behind us, not the current step.
     progress.value = awaiting ? index : index + 1
 
     const quit = el('button', 'btn btn-ghost btn-xs', text(t('scenario.step.quit')))
@@ -92,9 +80,6 @@ class ScenarioStepper extends HTMLElement {
     } else if (result) {
       box.append(stepReportBlock(result, { showMissing: false }))
     }
-    // Missing variable: entering it here is the useful gesture. The message alone
-    // used to point to the environment manager for a value that, most
-    // often, only matters for this run (the step that produced it was skipped).
     const form = this.#missingForm(result?.missing ?? [])
     if (form) box.append(form)
     box.append(el('div', 'flex flex-wrap items-center gap-2', ...this.#actions(state)))
@@ -142,8 +127,6 @@ class ScenarioStepper extends HTMLElement {
     )
     form.addEventListener('submit', (event) => {
       event.preventDefault()
-      // A field left empty isn't a value: the variable would remain
-      // missing and the step would block again, this time saying something wrong.
       const variables = {}
       for (const { name, input } of inputs) {
         if (input.value !== '') variables[name] = { value: input.value, sensitive: false }
@@ -164,15 +147,10 @@ class ScenarioStepper extends HTMLElement {
       return btn
     }
     const last = index >= total - 1
-    // Awaiting send: nothing resembling "send" — the user
-    // must see the request and click the panel's real button.
     if (awaiting) {
       return [
         index > 0 ? button(t('scenario.step.previous'), 'prev', 'btn btn-xs btn-outline') : null,
         button(t('scenario.step.skip'), 'skip', 'btn btn-xs btn-outline'),
-        // Escape hatch: the user may have gone off to look at another endpoint,
-        // or messed up the step's request. This reloads it exactly as
-        // recorded, without deciding anything about the run.
         button(t('scenario.step.reload'), 'resume', 'btn btn-xs btn-ghost'),
       ].filter(Boolean)
     }
@@ -186,9 +164,6 @@ class ScenarioStepper extends HTMLElement {
         index > 0 ? button(t('scenario.step.previous'), 'prev', 'btn btn-xs btn-outline') : null,
       ].filter(Boolean)
     }
-    // Failure: no default advance, three explicit outcomes (§5.3). "stop"
-    // and the header's "quit" end up the same — two labels because
-    // they aren't read at the same moment.
     return [
       button(t('scenario.step.retry'), 'retry', 'btn btn-sm btn-primary'),
       last ? null : button(t('scenario.step.continue'), 'continue', 'btn btn-xs btn-outline'),
@@ -197,9 +172,6 @@ class ScenarioStepper extends HTMLElement {
   }
 }
 
-// Run scope: what the already-played steps produced, and thus what the
-// {{var}} of the current step have available. Sensitive values
-// are masked like everywhere else (report, history, exports).
 function availableVariables(variables) {
   const entries = Object.entries(variables ?? {})
   if (!entries.length) return null

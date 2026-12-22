@@ -7,10 +7,6 @@ import { requestExample } from '../src/audit/rules/request-example.js'
 import { dereferenceInternal } from '../src/openapi/deref.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// Agent rules of docs/audit.md §4.7 about meaning and feedback: what a tool
-// built from the operation tells the agent about the values it sends and the
-// errors it gets back.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
 const runRefs = (rule, source) =>
@@ -179,7 +175,6 @@ describe('enum-values-undescribed', () => {
         components: { schemas: { Tier: { type: 'string', enum: ['G1', 'S1'] } } },
       }),
     )
-    // A component is reported where it is written, once for every operation.
     expect(result.findings.map((f) => f.dataPath)).toEqual(['/components/schemas/Tier'])
     expect(result.checks).toBe(1)
   })

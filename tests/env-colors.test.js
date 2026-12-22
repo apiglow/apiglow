@@ -10,9 +10,6 @@ import {
   normalizeEnvColor,
 } from '../src/env/colors.js'
 
-// The maps are static by obligation (rule 2: a dynamically built class is
-// purged by the Tailwind JIT), so nothing but a test catches a color added to
-// one map and forgotten in another — the UI would just render an unstyled dot.
 describe('closed color palette', () => {
   it('covers every color with a swatch and a badge', () => {
     for (const color of ENV_COLORS) {

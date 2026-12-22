@@ -28,11 +28,9 @@ describe('buildSearchIndex', () => {
     const model = await load('petstore-3.0.json')
     const index = buildSearchIndex(model)
     const listPets = index.find((e) => e.id === 'listPets')
-    // parameters + response header + response schema properties (array items)
     expect(listPets.properties).toEqual(
       expect.arrayContaining(['limit', 'status', 'x-next', 'id', 'name', 'tag']),
     )
-    // property contributed by an allOf variant of the body (NewPet)
     const createPet = index.find((e) => e.id === 'post-pets')
     expect(createPet.properties).toContain('certificate')
   })
@@ -75,7 +73,6 @@ describe('searchIndex', () => {
     expect(ids(searchIndex(index, 'LIST'))).toContain('listPets')
     expect(ids(searchIndex(index, 'petid'))).toContain('getPet')
     expect(ids(searchIndex(index, 'delete'))).toContain('delete-pets-petid')
-    // operation without a tag: fallback group null (rendered as "Other" by the UI)
     expect(searchIndex(index, 'delete')[0].group).toBeNull()
   })
 
@@ -93,8 +90,6 @@ describe('searchIndex', () => {
     const index = buildSearchIndex(model)
     const results = searchIndex(index, 'returns')
     expect(ids(results)).toContain('listPets')
-    // "pets" matches listPets in primary fields and other ops only in
-    // description/property: the primary match must rank first.
     const ranked = searchIndex(index, 'pets')
     expect(ranked[0].id).toBe('listPets')
   })
@@ -143,9 +138,7 @@ describe('scenarios in the index', () => {
     const entry = index.find((e) => e.id === 'onboarding')
     expect(entry.type).toBe('scenario')
     expect(ids(searchIndex(index, 'onboarding'))).toEqual(['onboarding'])
-    // A step's name is enough to find the scenario…
     expect(searchIndex(index, 'create a pet').map((r) => r.id)).toContain('onboarding')
-    // …but the operation itself still ranks better.
     expect(searchIndex(index, 'create a pet')[0].id).toBe('post-pets')
     expect(ids(searchIndex(index, 'account'))).toEqual(['onboarding'])
   })

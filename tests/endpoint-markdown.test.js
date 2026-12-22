@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toEndpointMarkdown } from '../src/export/endpoint-markdown.js'
 
-// Representative fixed operation: params with enum/default, nested object
-// body + example, responses with headers — the snapshot covers the whole
-// Markdown rendering.
 const op = {
   id: 'put_pet',
   method: 'put',
@@ -190,7 +187,6 @@ describe('endpoint page Markdown export', () => {
                   kind: 'composite',
                   composite: {
                     keyword: 'anyOf',
-                    // No component name or title: falls back to rank alone.
                     variants: [
                       variant('ProofOfAddress', 'ADDRESS'),
                       { kind: 'primitive', type: 'string' },

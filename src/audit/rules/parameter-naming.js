@@ -1,11 +1,5 @@
 import { checkNaming } from '../casing.js'
 
-// Query and path parameter names are typed by hand by every consumer, and a
-// document that mixes `petId` with `pet_id` makes each of them a coin flip.
-//
-// Headers and cookies are excluded on purpose: `X-Request-Id` follows the HTTP
-// convention, not the document's, and counting it as an outlier would flag the
-// one name that is right.
 const NAMED_LOCATIONS = new Set(['query', 'path'])
 
 export const parameterNaming = {

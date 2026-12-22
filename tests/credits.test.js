@@ -1,8 +1,3 @@
-// The About dialog is a legal notice, and a notice that drifts from what the
-// bundle actually contains is worse than none: these tests are what keeps
-// `src/credits.js` honest. They also make the dependency rule
-// (architecture.md §14.2) self-enforcing — a new
-// runtime dependency fails here until it is credited.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
@@ -44,8 +39,6 @@ describe('bundled credits', () => {
     }
   })
 
-  // The other side of the contract: build tooling never reaches the browser,
-  // and crediting it would drown the notices that do travel.
   it('credits nothing that does not ship', () => {
     const shipped = new Set([
       ...Object.keys(pkg.dependencies),
@@ -63,8 +56,6 @@ describe('bundled credits', () => {
       expect(credit.name).toBeTruthy()
       expect(credit.license).toMatch(/^[A-Za-z0-9.\-+ ()]+$/)
       expect(credit.url).toMatch(/^https:\/\//)
-      // The id keys the role label in i18n: a duplicate would silently relabel
-      // one of the two.
       expect(ids.has(credit.id), `duplicate id ${credit.id}`).toBe(false)
       ids.add(credit.id)
     }

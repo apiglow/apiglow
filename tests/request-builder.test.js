@@ -61,9 +61,6 @@ describe('buildRequest', () => {
       authInjection: { query: { api_key: 'k' } },
     })
     expect(r.url).toBe('https://api.example.com/pets/1/toys?raw=1&verbose=true&api_key=k')
-    // Echoed back: a caller that has to SAY what auth is travelling cannot
-    // recognize this one in the finished request — it is in the URL, not in a
-    // header — and matching header names instead reported nothing at all.
     expect(r.authInjection).toEqual({ query: { api_key: 'k' } })
   })
 
@@ -161,7 +158,6 @@ describe('buildRequest', () => {
       { name: 'categorie', value: 'tok-1' },
     ])
     expect(r.body).toBeNull()
-    // fetch must generate the boundary itself: no Content-Type set.
     expect(Object.keys(r.headers)).toEqual([])
     expect(r.errors).toEqual([])
   })
@@ -179,9 +175,6 @@ describe('buildRequest', () => {
     expect(r.errors).toEqual([{ code: 'body-missing-required', name: 'file' }])
   })
 
-  // urlencoded shares the field editor with multipart but not the wire
-  // shape: the pairs are serialized here so the history, the preview and
-  // every snippet show the exact bytes.
   it('folds urlencoded fields into a query-string body', () => {
     const r = buildRequest({
       op,
@@ -247,8 +240,6 @@ describe('buildRequest', () => {
     expect(r.errors).toEqual([{ code: 'body-file-missing' }])
   })
 
-  // An empty text body is a payload someone may want to send; only the file
-  // case has literally nothing to put on the wire.
   it('does not block an empty required JSON body', () => {
     const jsonOp = { ...op, requestBody: { required: true } }
     const r = buildRequest({
@@ -393,8 +384,6 @@ describe('applyProxy', () => {
   })
 })
 
-// The insight strip's two actions (docs/network-insights.md §4.2): same
-// `built` shape as `buildRequest`, taken from a stored entry instead of a form.
 describe('replaying a stored request', () => {
   const entry = () => ({
     method: 'GET',
@@ -417,8 +406,6 @@ describe('replaying a stored request', () => {
     })
   })
 
-  // The new entry redacts what the first one did, and `send()` is told there is
-  // nothing left to resolve.
   it('carries the stored variables and no validation left to do', () => {
     const built = followRequest(entry(), 'https://api.test/v1/pets?page=3')
     expect(built.used).toEqual([{ name: 'token', value: 't', sensitive: true }])
@@ -443,8 +430,6 @@ describe('replaying a stored request', () => {
     ).toBe(date)
   })
 
-  // Header names are case-insensitive, object keys are not: a stored validator
-  // must not survive next to the one being set.
   it('replaces a validator the stored request already carried', () => {
     const stored = entry()
     stored.request.headers['if-none-match'] = 'W/"old"'

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toDocsPageMarkdown } from '../src/export/docs-page-markdown.js'
 
-// The prose counterpart of `endpoint-markdown.test.js`: what the "Copy page"
-// menu of a docs page copies, shows and saves (docs/docs-pages.md §5).
 describe('toDocsPageMarkdown', () => {
   it('keeps a markdown page verbatim when it opens on its own title', () => {
     const text = '# Pagination\n\nCollections return a page at a time.\n'
@@ -45,9 +43,6 @@ describe('toDocsPageMarkdown', () => {
     )
   })
 
-  // Rule 12: the rendered page resolves `{{token}}` against the selected
-  // environment, and those values are credentials. The export carries the
-  // template, never the substitution.
   it('carries {{var}} literally', () => {
     const text = '# Auth\n\nSend `Authorization: Bearer {{token}}`.'
     expect(toDocsPageMarkdown({ title: 'Auth', text })).toContain('{{token}}')

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sourceIndex, sourcePointer } from '../src/audit/positions.js'
 
-// Where a finding sits in the file its author edits (docs/audit.md §8.1).
-
 const place = (text, pointer) => {
   const index = sourceIndex(text)
   return { ...index.locate(pointer), exact: index.find(pointer).exact }
@@ -31,9 +29,7 @@ describe('sourceIndex', () => {
     const text = '﻿{"a\\"b": [[1, {"c": "x\\\\"}], "]"], "d": 1, "d": 2}'
     expect(place(text, '/a"b/0/1/c')).toEqual({ line: 1, column: 16, exact: true })
     expect(place(text, '/a"b/1')).toEqual({ line: 1, column: 30, exact: true })
-    // `JSON.parse` keeps the last value of a repeated key; its place goes with it.
     expect(place(text, '/d')).toEqual({ line: 1, column: 44, exact: true })
-    // The mark is no column: YAML text is placed the same way.
     expect(place('\ufeffa:\n  b: 1\n', '/a/b')).toEqual({ line: 2, column: 3, exact: true })
   })
 
@@ -69,7 +65,6 @@ describe('sourceIndex', () => {
       column: 11,
     })
     expect(place(yaml, '/paths/~1owners')).toMatchObject({ line: 9, column: 3, exact: true })
-    // An alias is placed where it is written; below it, nothing of its own.
     expect(place(yaml, '/paths/~1owners/get/parameters/0')).toMatchObject({ line: 12, column: 11 })
     expect(place(yaml, '/paths/~1owners/get/parameters/0/name')).toMatchObject({
       line: 12,

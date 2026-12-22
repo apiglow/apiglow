@@ -228,8 +228,7 @@ allows exactly this: *degrade with an explicit, documented fallback when the
 browser platform forbids execution* — and it does forbid it, a browser HTTP
 client having no message transport to run a message step on. The step is
 named (`arazzo-step-asyncapi`) and dropped, the HTTP steps around it import
-normally, and the degradation is stated in `src/import/arazzo.js` and
-`docs/scenarios.md` §8.4. A waiver withdraws a promise; this is the promise
+normally, and the degradation is stated in `docs/scenarios.md` §8.4. A waiver withdraws a promise; this is the promise
 being kept in the only form the platform allows. What would reopen it is the
 platform changing, not our mind.
 

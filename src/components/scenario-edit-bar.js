@@ -1,23 +1,11 @@
 import { t } from '../i18n/index.js'
 import { el, text } from './dom.js'
 
-// Step editing bar (docs/scenarios.md §5.2), placed above the try-it
-// like the step-by-step one — and exclusive with it.
-//
-// It answers the two questions asked while editing a step in the real
-// panel: "what am I currently modifying?" and "which
-// variables am I allowed to write here?". Without it, the panel wasn't
-// distinguishable in any way from a free trial, and saving had to be sought in
-// the menu of another view.
-//
-// No writing here: the shell owns the store, the bar only
-// requests (onSave / onClose).
 class ScenarioEditBar extends HTMLElement {
   #state = null
   onSave = null
   onClose = null
 
-  // null = no edit in progress.
   set state(state) {
     this.#state = state
     this.#render()
@@ -77,10 +65,6 @@ class ScenarioEditBar extends HTMLElement {
     this.replaceChildren(box)
   }
 
-  // What is writable as `{{…}}` AT THIS POINT in the scenario: extractions
-  // from earlier steps first (chaining, what we're after), then
-  // environment variables. A click copies the template — all that's left
-  // is to paste it into the desired field.
   #variables(variables) {
     if (!variables.length) return null
     const line = el(
@@ -108,8 +92,6 @@ class ScenarioEditBar extends HTMLElement {
   }
 }
 
-// Local visual feedback rather than a toast: the chip is already in view, and
-// a notification per copied variable would be noise.
 function copyTemplate(chip, name) {
   navigator.clipboard
     .writeText(`{{${name}}}`)

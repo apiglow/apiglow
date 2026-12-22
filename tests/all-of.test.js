@@ -5,9 +5,6 @@ import { normalizeDocument } from '../src/openapi/model.js'
 import { sampleValue } from '../src/openapi/sample.js'
 import { xmlSample } from '../src/openapi/sample-xml.js'
 
-// `allOf` of objects builds one object (src/openapi/all-of.js): the samples, the
-// try-it prefill and its form fields all carry every member's properties.
-
 const contents = (schema) => {
   const model = normalizeDocument({
     openapi: '3.1.0',

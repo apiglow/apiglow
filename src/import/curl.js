@@ -1,15 +1,5 @@
 import { makeDraft } from './draft.js'
 
-// "Paste a cURL command" — the inverse of `src/export/curl.js`, and it has to
-// read more than what we ourselves write: what people paste comes from a
-// browser's "Copy as cURL", from a README, from a colleague's terminal.
-//
-// Pure and defensive (§4.6): an unreadable command yields error codes, never a
-// throw.
-
-// Flags that take no argument and change nothing we model: swallowed silently,
-// because warning about `-s` on every pasted command would train the reader to
-// ignore the warning list.
 const NO_ARG = new Set([
   '-s',
   '--silent',
@@ -44,8 +34,6 @@ const NO_ARG = new Set([
   '--tlsv1.3',
 ])
 
-// Same idea, one argument to swallow with them. Transport and output concerns:
-// a documentation page has nothing to do with `-o out.json`.
 const ARG_IGNORED = new Set([
   '-o',
   '--output',
@@ -73,9 +61,6 @@ const ARG_IGNORED = new Set([
 const DATA_FLAGS = new Set(['-d', '--data', '--data-raw', '--data-ascii', '--data-binary'])
 const FORM_FLAGS = new Set(['-F', '--form', '--form-string'])
 
-// Short options whose argument may be attached to them (`-XPOST`). Listed
-// explicitly: attaching an argument to a flag that takes none would eat a
-// letter of the next flag in a cluster.
 const SHORT_WITH_ARG = new Set([
   '-X',
   '-H',
@@ -92,9 +77,7 @@ const SHORT_WITH_ARG = new Set([
   '-T',
 ])
 
-// A bare token is the URL only if it looks like one. Without this test, the
-// argument of an unknown flag would be mistaken for the target — and an unknown
-// flag is exactly the case where we cannot know whether it consumes one.
+// The argument of an unknown flag is a bare token too: only one shaped like a URL is the target.
 const URL_RE = /^([a-z][\w+.-]*:\/\/|\/|\{\{|[\w.-]+\.[a-z]{2,}([/:?]|$))/i
 
 export function parseCurl(text) {
@@ -111,9 +94,6 @@ export function parseCurl(text) {
   let bareUrl = null
 
   for (let i = 0; i < tokens.length; i++) {
-    // Two attached-argument spellings to undo before anything else: the long
-    // `--header=X`, and the short `-XPOST` / `-H'Name: v'` that every
-    // hand-written command uses.
     const token = tokens[i]
     const eq = token.startsWith('--') ? token.indexOf('=') : -1
     const attached =
@@ -127,7 +107,6 @@ export function parseCurl(text) {
     const next = () => (inlineArg !== null ? inlineArg : tokens[++i])
 
     if (!token.startsWith('-') || token === '-') {
-      // Bare token: the URL, or the argument of a flag we did not recognize.
       if (!bareUrl && URL_RE.test(token)) bareUrl = token
       continue
     }
@@ -153,8 +132,7 @@ export function parseCurl(text) {
         break
       }
       case '--data-urlencode': {
-        // curl encodes the value and only the value: `name=a b` becomes
-        // `name=a%20b`, a bare `a b` becomes `a%20b`.
+        // curl encodes only the value: `name=a b` becomes `name=a%20b`.
         const raw = String(next() ?? '')
         const split = raw.indexOf('=')
         dataParts.push(
@@ -185,14 +163,10 @@ export function parseCurl(text) {
       }
       case '-b':
       case '--cookie':
-        // T3 domain: a browser `fetch` cannot set `Cookie`, so importing it
-        // would build a request the send strips without saying so.
         draft.warnings.push({ code: 'import-cookie-dropped', value: String(next() ?? '') })
         break
       case '-T':
       case '--upload-file':
-        // The bytes are on the pasting machine's disk, not in the tab. Only the
-        // name survives, and it says why the body came back empty.
         draft.warnings.push({ code: 'import-file-body', name: String(next() ?? '') })
         draft.bodyMode = 'file'
         break
@@ -217,8 +191,6 @@ export function parseCurl(text) {
 
   if (!bareUrl) return { requests: [], warnings: [], errors: [{ code: 'curl-no-url' }] }
 
-  // Several `-d` on one command line concatenate with `&` — that is curl's own
-  // rule, and it is what makes `-d a=1 -d b=2` a two-field form.
   const data = dataParts.join('&')
   if (asQuery && data) {
     draft.url = bareUrl + (bareUrl.includes('?') ? '&' : '?') + data
@@ -229,20 +201,17 @@ export function parseCurl(text) {
       draft.bodyMode = 'raw'
     }
   }
-  // curl's default: GET, or POST as soon as there is something to send.
   draft.method = explicitMethod || (draft.body || draft.fields ? 'POST' : 'GET')
   return { requests: [draft], warnings: [], errors: [] }
 }
 
-// `-sSL` is one token for three no-argument flags. Recognized only when EVERY
-// letter is a no-argument flag: `-sd` would be `-s` plus `-d` eating the next
-// token, and guessing that wrong loses the body.
+// Every letter must be a no-argument flag: in `-sd`, `-d` consumes the next token.
 function expandCluster(flag) {
   if (!/^-[A-Za-z0-9#]{2,}$/.test(flag)) return false
   return [...flag.slice(1)].every((c) => NO_ARG.has(`-${c}`))
 }
 
-// `Name: value`, and curl's `Name;` which sends the header empty.
+// `Name;` is curl's syntax for a header with an empty value.
 function parseHeader(raw) {
   const colon = raw.indexOf(':')
   if (colon < 0) {
@@ -256,9 +225,6 @@ function parseHeader(raw) {
   return { name, value: raw.slice(colon + 1).trim() }
 }
 
-// `name=value`, `name=@path` / `name=<path` for a file. cURL's `;type=` and
-// `;headers=` suffixes describe the part's encoding, which the panel's field
-// list has no slot for — the operation's own `encoding` object does.
 function parseFormField(raw) {
   const eq = raw.indexOf('=')
   if (eq <= 0) return null
@@ -270,10 +236,6 @@ function parseFormField(raw) {
   return { name, value: value.split(';')[0] }
 }
 
-// POSIX word splitting, the exact inverse of `shellQuote`. Single quotes take
-// everything literally (so `'\''` falls out of the general rules on its own:
-// close, escaped quote, reopen); double quotes honour the four escapes a shell
-// honours; a backslash before a newline is a line continuation.
 function tokenize(source) {
   const tokens = []
   let current = ''
@@ -304,8 +266,6 @@ function tokenize(source) {
     if (c === "'") {
       started = true
       const end = source.indexOf("'", i + 1)
-      // Unterminated quote: take the rest of the line rather than dropping it —
-      // a truncated paste still says which URL it was about.
       current += source.slice(i + 1, end < 0 ? undefined : end)
       i = end < 0 ? source.length : end
       continue

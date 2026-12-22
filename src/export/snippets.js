@@ -1,20 +1,10 @@
-// Multi-language snippets (competitive analysis, prio 1) — pure generators
-// consuming the same resolved request model as toCurl: { method, url,
-// headers, body, form }. Tested by snapshot, redaction by default via the
-// same primitives as cURL.
-
 import { wireMethod } from '../openapi/methods.js'
 import { fileBodyLabel } from '../openapi/body-kind.js'
 import { shellQuote } from './curl.js'
 import { redactEntry, templatizeEntry } from './redact.js'
 
-// Per-language escaping: each quote() produces a valid string literal for
-// values that may contain quotes, backslashes and newlines.
 const jsQuote = (v) =>
   `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n')}'`
-// Python: double quotes by default, but single quotes for strings that
-// contain doubles (the requests idiom for a JSON payload — avoids a soup of
-// \").
 const pyQuote = (v) => {
   const s = String(v).replace(/\\/g, '\\\\').replace(/\n/g, '\\n')
   return s.includes('"') ? `'${s.replace(/'/g, "\\'")}'` : `"${s}"`
@@ -22,9 +12,8 @@ const pyQuote = (v) => {
 const phpQuote = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const goQuote = (v) =>
   `"${String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r/g, '\\r').replace(/\n/g, '\\n')}"`
-// Ruby: double quotes to keep `\n` an escape rather than a real line break,
-// so `#{`, `#@` and `#$` must be neutralized — a body containing `#{...}`
-// would otherwise be interpolated as Ruby code.
+// Ruby interpolates `#{`, `#@` and `#$` in double quotes: unescaped, a request body could run as
+// code.
 const rbQuote = (v) =>
   `"${String(v)
     .replace(/\\/g, '\\\\')
@@ -32,17 +21,11 @@ const rbQuote = (v) =>
     .replace(/#(?=[{@$])/g, '\\#')
     .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n')}"`
-// Java and C# share the Java string literal grammar; no interpolation in
-// either (C# only interpolates on a `$"…"` prefix, which we never emit).
 const javaQuote = goQuote
 const csQuote = goQuote
 
-// "The request carries a body": one definition, since every generator branches
-// on it and they must all agree on what an empty one is.
 const hasBody = (body) => body !== null && body !== undefined && body !== ''
 
-// A valid JSON body is re-emitted compacted: readable in a one-line literal,
-// and stable regardless of the formatting typed into the editor.
 function compactJson(body) {
   try {
     return JSON.stringify(JSON.parse(body))
@@ -113,8 +96,6 @@ function toPythonRequests({ method, url, headers = {}, body = null, form = null,
   } else if (file?.name) {
     args.push(`    data=open(${pyQuote(file.name)}, "rb"),`)
   } else if (hasBody(body)) {
-    // Valid JSON recompacted: a pre-filled multiline body would become a
-    // soup of escaped \n's in the Python literal.
     args.push(`    data=${pyQuote(compactJson(body) ?? body)},`)
   }
   return [
@@ -180,12 +161,10 @@ export function toGo({ method, url, headers = {}, body = null, form = null, file
     bodyArg = '&buf'
   } else if (file?.name) {
     imports.add('os')
-    // `*os.File` is an io.Reader: http streams it, nothing is buffered.
     pre.push(`payload, _ := os.Open(${goQuote(file.name)})`, 'defer payload.Close()', '')
     bodyArg = 'payload'
   } else if (hasBody(body)) {
     imports.add('strings')
-    // Go raw string if possible (no backtick in the body), otherwise escaped literal.
     const literal = String(body).includes('`') ? goQuote(body) : `\`${body}\``
     pre.push(`payload := strings.NewReader(${literal})`, '')
     bodyArg = 'payload'
@@ -223,7 +202,6 @@ function toHttpie({ method, url, headers = {}, body = null, form = null, file = 
   }
   for (const [name, value] of Object.entries(headers)) lines.push(shellQuote(`${name}:${value}`))
   if (!form?.length && file?.name) {
-    // HTTPie has no "raw body from a file" flag: the shell feeds it on stdin.
     return `${lines.join(' \\\n  ')} \\\n  < ${shellQuote(file.name)}`
   }
   if (!form?.length && !file?.name && hasBody(body)) {
@@ -256,8 +234,6 @@ function toNodeAxios({ method, url, headers = {}, body = null, form = null, file
     opts.push('  data: form,')
   } else if (file?.name) {
     imports.push("import { createReadStream } from 'node:fs'")
-    // A stream, not a readFileSync: axios pipes it, the payload never sits
-    // whole in memory.
     pre.push(
       `// ${fileBodyLabel(file)}`,
       `const payload = createReadStream(${jsQuote(file.name)})`,
@@ -265,8 +241,6 @@ function toNodeAxios({ method, url, headers = {}, body = null, form = null, file
     )
     opts.push('  data: payload,')
   } else if (hasBody(body)) {
-    // Compacted JSON is already a valid JS object literal — axios serializes
-    // it, which is the idiom here (a raw string would be sent verbatim).
     const json = compactJson(body)
     opts.push(`  data: ${json !== null ? json : jsQuote(body)},`)
   }
@@ -282,9 +256,6 @@ function toNodeAxios({ method, url, headers = {}, body = null, form = null, file
   ].join('\n')
 }
 
-// Ruby method → Net::HTTP request class. Net::HTTP has one class per verb and
-// no generic constructor, so an unlisted verb has no snippet to offer: we fall
-// back to the generic Net::HTTPGenericRequest form.
 const RUBY_REQUEST_CLASS = {
   GET: 'Net::HTTP::Get',
   POST: 'Net::HTTP::Post',
@@ -317,11 +288,9 @@ export function toRuby({ method, url, headers = {}, body = null, form = null, fi
           : `  [${rbQuote(f.name)}, ${rbQuote(f.value)}],`,
       )
     }
-    // set_form writes its own Content-Type with the generated boundary.
     lines.push("], 'multipart/form-data')")
   } else if (file?.name) {
-    // body_stream rather than body: Net::HTTP streams it, but then it also
-    // needs the length it can no longer infer.
+    // Net::HTTP cannot infer the length of a `body_stream`.
     lines.push(`request.body_stream = File.open(${rbQuote(file.name)}, "rb")`)
     lines.push(`request.content_length = File.size(${rbQuote(file.name)})`)
   } else if (hasBody(body)) {
@@ -350,18 +319,12 @@ function toJava({ method, url, headers = {}, body = null, form = null, file = nu
   ])
   const pre = []
   let publisher = 'HttpRequest.BodyPublishers.noBody()'
-  // Builder lines appended after the declared headers, for the ones whose
-  // value is a Java expression rather than a literal.
   const computedHeaders = []
   if (form?.length) {
-    // java.net.http ships no multipart publisher: the parts are assembled by
-    // hand and the boundary is ours, hence the explicit Content-Type below.
     imports
       .add('java.nio.charset.StandardCharsets')
       .add('java.util.ArrayList')
       .add('java.util.List')
-    // The delimiter is read from the `boundary` variable everywhere, so the
-    // parts and the Content-Type header cannot drift apart.
     const part = (tail) =>
       `parts.add(("--" + boundary + ${javaQuote(tail)}).getBytes(StandardCharsets.UTF_8));`
     pre.push('String boundary = "ApiGlowBoundary";', 'List<byte[]> parts = new ArrayList<>();')
@@ -412,8 +375,8 @@ function toJava({ method, url, headers = {}, body = null, form = null, file = nu
 export function toCsharp({ method, url, headers = {}, body = null, form = null, file = null }) {
   const m = wireMethod(method)
   const usings = new Set(['System', 'System.Net.Http'])
-  // HttpClient refuses content headers on the request: Content-Type has to
-  // reach the HttpContent instead, or SendAsync throws at runtime.
+  // HttpClient throws on a content header set on the request: Content-Type goes on the
+  // HttpContent.
   const contentTypeKey = Object.keys(headers).find((h) => h.toLowerCase() === 'content-type')
   const contentType = contentTypeKey ? headers[contentTypeKey] : null
   const verb = /^(GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|TRACE)$/.test(m)
@@ -466,15 +429,6 @@ export function toCsharp({ method, url, headers = {}, body = null, form = null, 
   ].join('\n')
 }
 
-// The language registry: everything per-language lives here, so adding one is
-// a single entry rather than four maps kept in lockstep across three files.
-//   generate — the pure generator
-//   hljs     — grammar for syntax highlighting (registered in markdown.js)
-//   mark     — short proper name for the panel's language tiles (never a UI
-//              string: the full label is `export.format.<key>`)
-//   icon     — the export bar's emoji (§14.2: an icon set is not an admissible
-//              runtime dependency)
-// The order is that of the selectors (try-it row and export bar).
 export const SNIPPET_LANGUAGES = {
   fetch: { generate: toFetch, hljs: 'javascript', mark: 'JS', icon: '🟨' },
   node: { generate: toNodeAxios, hljs: 'javascript', mark: 'Node', icon: '🟩' },
@@ -487,13 +441,8 @@ export const SNIPPET_LANGUAGES = {
   httpie: { generate: toHttpie, hljs: 'bash', mark: 'HTTPie', icon: '🥧' },
 }
 
-// cURL is a snippet target of the same selectors but not a generator of this
-// module (src/export/curl.js owns it): its presentation is declared here so
-// the two selectors still read one list.
 export const CURL_TARGET = { mark: 'cURL', icon: '🖥️' }
 
-// Counterpart of curlFromEntry for all languages: same redact (default) and
-// substitute ({{var}} template mode) options.
 export function snippetFromEntry(lang, entry, { redact = true, substitute = true } = {}) {
   let source = entry
   if (!substitute) source = templatizeEntry(entry)

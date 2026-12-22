@@ -1,8 +1,3 @@
-// The shell's static views: the home page, the footer bar, and the
-// loading / error / not-found placeholders. Each takes its values as
-// parameters — app.js remains the only module that reads the host config, and
-// hands these the branding and the resolved model (rule 10). The top bar has
-// its own module (`header.js`).
 import { downloadAction, downloadsBar } from '../components/download-action.js'
 import { el, externalLink, icon, text } from '../components/dom.js'
 import { setupBuilderCard } from '../components/env-setup-builder.js'
@@ -28,9 +23,6 @@ export function loadingView() {
   )
 }
 
-// `details`: lines under the message — what is wrong in a schema the loader
-// could not use, each at its line and column. `retry`: the page is worth
-// reloading (a file being fixed, a server coming back), and says so.
 export function errorView(message, details = [], { retry = false } = {}) {
   const reload = retry ? el('button', 'btn btn-sm self-start', text(t('error.reload'))) : null
   reload?.addEventListener('click', () => window.location.reload())
@@ -57,8 +49,6 @@ export function errorView(message, details = [], { retry = false } = {}) {
   return el('div', 'max-w-2xl mx-auto mt-16 px-4', alert)
 }
 
-// Home view (no operation selected): general schema info,
-// quick stats, explicit empty state for a schema with no operations.
 export function welcomeView(
   model,
   {
@@ -78,8 +68,6 @@ export function welcomeView(
   } = {},
 ) {
   const wrap = el('div', 'max-w-3xl')
-  // The logo isn't decorative here: on the home page it identifies the API, next to
-  // its name. Bigger than in the header, which is just a permanent reminder.
   let logo = null
   if (logoUrl) {
     logo = el('img', 'h-14 w-14 object-contain shrink-0')
@@ -100,9 +88,6 @@ export function welcomeView(
           'text-sm text-subtle mt-1 font-mono',
           text(`${model.info.version} — OpenAPI ${model.sourceVersion}`),
         ),
-        // `summary` (3.1): one sentence, and the only part of `info` short
-        // enough to sit in the title block — the description follows further
-        // down, after the actions.
         model.info.summary ? el('p', 'text-base text-subtle mt-2', text(model.info.summary)) : null,
       ),
     ),
@@ -112,16 +97,12 @@ export function welcomeView(
   const stats = specStats([
     ['operations', model.operations.length],
     ['groups', model.groups.length],
-    // A document with no webhook gets no webhook stat: an empty count says
-    // nothing here, unlike on the audit page where it is part of the perimeter.
     ['webhooks', model.webhooks.length || null],
     ['securitySchemes', model.securitySchemes.length],
   ])
   stats.classList.add('mt-4')
   wrap.append(stats)
   const actions = []
-  // The schema is public by nature (the browser has already downloaded it): making
-  // it retrievable in one click avoids having to fetch it elsewhere.
   if (specDownload) {
     actions.push(
       downloadAction({
@@ -135,9 +116,6 @@ export function welcomeView(
       }),
     )
   }
-  // Index before territory: llms.txt is what an agent fetches first, and it is
-  // the file a host is expected to serve at its site root — llms-full.txt is
-  // the expansion it follows.
   if (llmsTextExport) {
     actions.push(
       downloadAction({
@@ -162,28 +140,14 @@ export function welcomeView(
   }
   const downloads = downloadsBar(actions)
   if (downloads) wrap.append(downloads)
-  // Before the auth card: a pinned scenario is often the flow that implements
-  // it — the executable version of what the card describes.
   const pinned = pinnedScenariosCard(scenarios, { ops, resolved: scenariosResolved })
   if (pinned) wrap.append(el('div', 'mt-4', pinned))
-  // After what the API's editor chose to put forward, before the reference
-  // material: on a return visit this is the shortcut back to your own work,
-  // but it never outranks the doc's own pitch.
   const used = mostUsedCard(mostUsed, ops)
   if (used) wrap.append(el('div', 'mt-4', used))
-  // Before the description and the servers: knowing how to authenticate
-  // conditions everything else, and the detail of each scheme stays collapsed.
   const auth = securitySchemesCard(model.securitySchemes)
   if (auth) wrap.append(el('div', 'mt-4', auth))
-  // After the auth card: the config it generates carries placeholders for the
-  // very schemes that card describes.
-  // The card's own state is the caller's to hold: this view is rebuilt whole on
-  // writes that have nothing to do with it (§5.14).
   const mcpBlock = mcp ? mcpCard({ ...mcp, state: mcpState, onState: onMcpState }) : null
   if (mcpBlock) wrap.append(el('div', 'mt-4', mcpBlock))
-  // Last of the take-away cards, and absent unless the shell hands over a
-  // callback — under `environmentsLocked` there is nothing a link could
-  // configure (docs/env-setup-link.md §3.5, decision 3).
   if (onBuildSetupLink) wrap.append(el('div', 'mt-4', setupBuilderCard(onBuildSetupLink)))
   if (!model.operations.length && !model.webhooks.length) {
     const empty = el('div', 'alert alert-info mt-4', el('span', '', text(t('welcome.empty'))))
@@ -213,20 +177,12 @@ export function welcomeView(
   return wrap
 }
 
-// Who publishes this API, under what terms, and where to read more: the rest of
-// the `info` block, on one line under the title. Each item is absent when the
-// document says nothing rather than shown empty — this is what the schema
-// declares, not a form to fill (`info-metadata` is the audit rule that asks for
-// the missing ones).
 function apiMetaLine(info, externalDocs) {
   const items = []
   const item = (label, value) => items.push(el('span', 'flex items-center gap-1', label, value))
   const dim = (label) => el('span', 'text-subtle', text(label))
 
   if (info.license) {
-    // Newest-wins already dropped the `url` when an SPDX `identifier` is
-    // declared: the identifier names the licence unambiguously, a URL only
-    // points at one copy of it.
     const label = info.license.name ?? info.license.identifier
     const value = info.license.url
       ? externalLink('link link-hover', info.license.url, text(label))
@@ -253,9 +209,6 @@ function apiMetaLine(info, externalDocs) {
   return el('div', 'flex flex-wrap items-center gap-x-5 gap-y-1 text-sm mt-4', ...items)
 }
 
-// Filename proposed for the schema download: the last segment of
-// the URL, provided it looks like a file (the query is ignored, an
-// endpoint like "/api/v3/openapi" has no usable name).
 function schemaFilename(url) {
   try {
     const last = new URL(url).pathname.split('/').filter(Boolean).pop() ?? ''
@@ -265,26 +218,8 @@ function schemaFilename(url) {
   }
 }
 
-// The gap between the page and the file it hands out (docs/user-overlay.md
-// decision 10): everything on screen is the overlaid document, the download is
-// the published one. "Exactly as published" is true of the file and says
-// nothing about that gap, so the note is what closes it — and it stays out of
-// the collapsed help text, which a reader opens after deciding to download,
-// not before.
-//
-// Two independent ways the page and the file disagree, so two lines rather than
-// one sentence: an overlay makes the file say LESS than the page, hiding makes
-// it say MORE, and a reader deciding what to do with the download needs both
-// facts separately.
-//
-// `audit` swaps the framing for the page that grades the patched document — and
-// drops the hiding line entirely: the audit spans hidden operations (§ audit
-// perimeter), so on that page the file and the grade cover the same operations
-// and there is nothing to warn about.
 export function specDownloadNotes(model, overlays, { audit = false } = {}) {
   const notes = []
-  // Gated on `actions`, not on `count`: overlays that matched nothing left the
-  // document identical to the file, and there is no divergence to announce.
   if (overlays?.actions) {
     const key = overlays.user
       ? audit
@@ -295,20 +230,12 @@ export function specDownloadNotes(model, overlays, { audit = false } = {}) {
         : 'welcome.specOverlaid'
     notes.push(t(key, { count: overlays.count }))
   }
-  // Stated as a property of the file, not as a confession about the page: what
-  // the reader is about to hand to a client generator declares operations this
-  // documentation never showed them. Both sources of hiding count — the host's
-  // `hide` patterns and the schema's own `x-apiglow-hide` — because the gap
-  // they open is the same one.
   if (!audit && model.hiddenOperations) {
     notes.push(t('welcome.specHidden', { count: model.hiddenOperations }))
   }
   return notes
 }
 
-// Public source of the schema, as served (YAML stays YAML, external $refs
-// unresolved): it's the API editor's file, not our normalized
-// model. Inline schema: the config itself acts as the source.
 export function specSourceDownload(activeSpec, schemaUrl) {
   const inline = activeSpec.spec
   if (inline != null) {
@@ -319,8 +246,6 @@ export function specSourceDownload(activeSpec, schemaUrl) {
   }
   return {
     filename: schemaFilename(schemaUrl),
-    // Second download of the same document: served by the browser cache
-    // in the general case (same request as the loader's).
     load: async () => {
       const response = await fetch(schemaUrl)
       if (!response.ok) throw new Error(`HTTP ${response.status}: ${schemaUrl}`)
@@ -329,12 +254,6 @@ export function specSourceDownload(activeSpec, schemaUrl) {
   }
 }
 
-// Dead-end routes (unknown operation/page/scenario, disabled feature). The
-// message keeps role=alert — it is the part that says WHAT failed — but the
-// view's job is to offer the two ways out: home, and the palette when the
-// shell can hand one over.
-// `onSearch` is required, not an option: every dead end offers the same way
-// out, and an optional one was silently omitted by nothing but forgetfulness.
 export function notFoundView(message, onSearch) {
   const msg = el('p', 'text-subtle', text(message))
   msg.setAttribute('role', 'alert')
@@ -350,12 +269,6 @@ export function notFoundView(message, onSearch) {
   )
 }
 
-// Preamble of the generated "First call" page (docs/architecture.md §5.5.7),
-// rendered above the ordinary view of the picked operation. It deliberately
-// adds no control of its own: the three steps it numbers all happen in the
-// try-it rail, which already holds the language row, the credentials cartouche
-// and the Send button. A second set of them here would be a second source of
-// truth (rule 20).
 export function firstCallIntro(op, { hasAuth = false } = {}) {
   const steps = [
     t('firstCall.stepLanguage'),
@@ -391,20 +304,8 @@ export function firstCallIntro(op, { hasAuth = false } = {}) {
   )
 }
 
-// Id of the content column, and the skip link's target. Name-neutral prefix
-// like the storage keys (docs/architecture.md §14.11).
 export const MAIN_ID = 'apidoc-main'
 
-// WCAG 2.4.1. The nav lists the whole API, so without this the number of Tab
-// presses between the top of the page and the first paragraph of content is a
-// function of the schema's size: a hundred endpoints is a hundred presses, on
-// every page, forever. `<main>` alone makes axe's `bypass` rule green and
-// solves nothing for the person holding the keyboard.
-//
-// The click is cancelled and the focus moved by hand: the fragment belongs to
-// the router (docs/architecture.md §5.2), and letting `#apidoc-main` reach the
-// address bar would parse as an unknown route and drop the reader back on the
-// home page — a skip link that loses the page it was skipping into.
 export function skipToContentLink() {
   const link = el(
     'a',

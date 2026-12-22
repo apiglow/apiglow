@@ -1,13 +1,10 @@
 name: Release
 
-# A tag is the only publish trigger: `npm run release <version>` builds the
-# commit, tags it and pushes. docs/release.md.
 on:
   push:
     tags: ['v*']
 
-# Never cancelled: a run that may already have published has to finish and say
-# so, and two tags are never in flight at once anyway.
+# Never cancel: the run may already have published.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -30,9 +27,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The tag states the intent, package.json is what npm would actually
-      # publish. Disagreement means the tag sits on the wrong commit — the one
-      # failure that would otherwise publish something nobody asked for.
       - name: Tag and package.json agree
         id: version
         run: |
@@ -60,9 +54,6 @@ jobs:
         run: npm run check:dist
       - name: Baseline syntax (es-check)
         run: npm run check:syntax
-      # The release body comes from the changelog, so an empty section is a
-      # release that would ship without notes — caught before anything is
-      # published, not after.
       - name: Release notes
         run: |
           node scripts/changelog.mjs section "${{ steps.version.outputs.version }}" > release-notes.md
@@ -74,8 +65,6 @@ jobs:
           path: release-notes.md
           retention-days: 7
 
-  # Every engine, unlike a push: a release is where the cost of the full matrix
-  # is obviously worth it (docs/cross-browser.md §3.3).
   e2e:
     name: End-to-end (${{ matrix.browser }})
     runs-on: ubuntu-latest
@@ -113,8 +102,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # npm trusted publishing: the OIDC token replaces the access token, and
-      # the provenance attestation is signed from it. No secret exists to leak.
       id-token: write
     steps:
       - uses: actions/checkout@v7
@@ -122,13 +109,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # Trusted publishing needs npm 11.5.1+, newer than what the Node image
-      # bundles. Deliberately no `registry-url`: it would write an .npmrc
-      # expecting a token that must not exist.
+      # Trusted publishing needs npm 11.5.1+. No `registry-url`: it would write an
+      # .npmrc that expects a token.
       - run: npm install -g npm@latest
       - run: npm ci
-      # `prepublishOnly` builds dist/ — the tarball is never assembled from a
-      # stale one.
       - run: npm publish --tag ${{ needs.gate.outputs.dist_tag }} --provenance
 
   verify:

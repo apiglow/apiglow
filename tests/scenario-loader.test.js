@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadConfigScenarios } from '../src/scenarios/loader.js'
 
-// The declared-scenario loader (docs/scenarios.md §3): two formats × two
-// carriers, and the ids the routes use. The format is never declared — every
-// case below hands the loader the same kind of entry and lets the document
-// say what it is.
-
 const OPS = [
   { id: 'createPet', operationId: 'createPet', method: 'post', path: '/pets', requestBody: null },
   {
@@ -48,8 +43,6 @@ const WORKFLOWS = [
   },
 ]
 
-// The carrier under test is the entry's, so the fetch is a fixture: a map of
-// url → text, and anything else rejects the way the network would.
 const fetcher = (files) => (url) =>
   url in files ? Promise.resolve(files[url]) : Promise.reject(new Error(`HTTP 404 ${url}`))
 
@@ -78,8 +71,6 @@ describe('loadConfigScenarios — formats', () => {
       '/s/flows.json': JSON.stringify(arazzo(WORKFLOWS)),
     })
     expect(records.map((record) => record.id)).toEqual(['create-pet', 'read-pet'])
-    // A declared title names one scenario, not two: each workflow keeps its
-    // own name, prefixed by the document's.
     expect(records.map((record) => record.title)).toEqual([
       'Pet flows — Create a pet',
       'Pet flows — Read a pet',
@@ -168,8 +159,6 @@ describe('loadConfigScenarios — identifiers', () => {
         '/s/b.json': JSON.stringify(arazzo([workflow])),
       },
     )
-    // First claimant keeps the bare id: declaration order decides, and reading
-    // the config is enough to know which route is which.
     expect(records.map((record) => record.id)).toEqual(['create-pet', 'second.create-pet'])
   })
 
@@ -207,8 +196,6 @@ describe('loadConfigScenarios — identifiers', () => {
 })
 
 describe('loadConfigScenarios — degraded rendering', () => {
-  // The rule this phase turns on: a workflow this app cannot fully execute is
-  // rendered anyway, and what it cannot execute is named.
   it('keeps a partially supported workflow and names what it cannot run', async () => {
     const records = await load([{ id: 'flows', url: '/s/flows.json' }], {
       '/s/flows.json': JSON.stringify(
@@ -235,8 +222,6 @@ describe('loadConfigScenarios — degraded rendering', () => {
     ])
   })
 
-  // The loaded model wins: a document written for CI names its own sources,
-  // and the operations resolve against the schema in front of the reader.
   it('flags a step that names one source among several', async () => {
     const records = await load([{ id: 'flows', url: '/s/flows.json' }], {
       '/s/flows.json': JSON.stringify(
@@ -283,8 +268,6 @@ describe('loadConfigScenarios — degraded rendering', () => {
     }
   })
 
-  // Non-fatal discrepancies in our own envelope travel the same way: the
-  // reader sees that a step is missing rather than a shorter scenario.
   it('reports what an envelope file lost without discarding it', async () => {
     const records = await load([{ id: 'onboarding', url: '/s/on.json' }], {
       '/s/on.json': JSON.stringify({

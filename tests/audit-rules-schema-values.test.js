@@ -10,9 +10,6 @@ import { rangeContradiction } from '../src/audit/rules/range-contradiction.js'
 import { schemaKeywordTypo } from '../src/audit/rules/schema-keyword-typo.js'
 import { auditContext, doc } from './audit-context.js'
 
-// The schema-value rules of docs/audit.md §4.1: what a schema's own keywords
-// make impossible, ignored or unreadable.
-
 const run = (rule, schemas, openapi = '3.1.0') =>
   runRule(rule, auditContext(doc({ openapi, components: { schemas } })))
 const details = (result) => result.findings.map((f) => [f.dataPath, f.params])
@@ -65,7 +62,6 @@ describe('enum-valid', () => {
     expect(result.findings).toEqual([])
   })
 
-  // OAS 3.0.4: `nullable` takes effect only next to a `type`.
   it('reads no type into a 3.0 nullable with no type beside it', () => {
     const result = run(enumValid, { S: { nullable: true, enum: ['a', 'b'] } }, '3.0.3')
     expect(result.findings).toEqual([])
@@ -222,7 +218,6 @@ describe('pattern-valid', () => {
   it('passes regular expressions either reading accepts', () => {
     const result = run(patternValid, {
       A: { type: 'string', pattern: '^\\d{3}-[a-z]+$' },
-      // Valid without the `u` flag only: left alone.
       B: { type: 'string', pattern: '^\\-\\d$' },
       C: { type: 'object', patternProperties: { '^x-': {} } },
     })
@@ -248,7 +243,6 @@ describe('format-valid', () => {
       B: { type: 'integer', format: 'int64' },
       C: { type: 'string', format: 'phone-number' },
       D: { format: 'date' },
-      // The proto3 JSON mapping: a 64-bit integer as a string.
       E: { type: 'string', format: 'int64' },
       F: { type: 'string', format: 'uint64' },
     })

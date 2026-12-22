@@ -3,32 +3,6 @@ import { SEVERITY_WEIGHT } from '../constants.js'
 import { effectiveSecurity, operationServerUrls, schemeNamed } from '../security.js'
 import { toolOperations } from '../tool-inputs.js'
 
-// A credential that needs TLS, sent to a plain http server. The security that
-// applies (the operation's, else the document's) names the scheme in any
-// alternative, and one of the servers the operation goes to (its own, else its
-// Path Item's, else the document's, as the try-it sends to it: variables at
-// their defaults, a relative URL resolved against the document's own URI,
-// `serverDefaultUrl`) is cleartext:
-//
-// - a bearer token — `http` `bearer`, and the access token of an `oauth2` or
-//   `openIdConnect` scheme, which the try-it sends as `Authorization: Bearer`
-//   too (`buildAuthInjection`): RFC 6750 §5.3, clients MUST use TLS. `error`.
-//   The OAuth schemes are graded here as well because RFC 6750 is the OAuth
-//   access token's own transport: leaving them out would pass the very case
-//   the RFC was written for.
-// - `mutualTLS`: the client certificate is presented in the TLS handshake
-//   (RFC 8705 §2); over http there is none, and the scheme cannot work at all.
-//   `error`.
-// - `http` `basic`: a reversible encoding of the password. RFC 7617 §4: SHOULD
-//   NOT be used without TLS. `warning`.
-//
-// An `apiKey` has no transport rule of its own to cite; its server is still
-// reported by `server-https`. Loopback servers are exempt (`isCleartext`).
-//
-// One check per tool operation using one of these schemes, graded at the most
-// severe one; the finding names that scheme and the first cleartext server.
-// `server-https` reports the server itself, once; this rule reports what each
-// operation exposes on it. An undeclared scheme is `security-scheme-declared`'s.
 export const authSchemeWeak = {
   id: 'auth-scheme-weak',
   category: 'security',

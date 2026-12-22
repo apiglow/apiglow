@@ -2,16 +2,6 @@ import { isSelfDescribingMedia } from '../payload-media.js'
 import { pointer } from '../pointer.js'
 import { hasText } from '../text.js'
 
-// A response with no word of description and no content that says anything
-// renders as an empty status line: the reader learns that the code exists and
-// nothing else.
-//
-// Content counts only when one of its media types says something about the
-// payload: a schema (or 3.2's `itemSchema`), an example, or a type that is the
-// whole story — a file or plain text (`image/png`, `text/plain`). `{
-// "application/json": {} }` names a format and describes nothing: the doc shows
-// `any` under it. That a structured media type lacks its schema is
-// `response-content-schema`'s, whether or not the response is described.
 export const responseSubstance = {
   id: 'response-substance',
   category: 'correctness',
@@ -25,8 +15,6 @@ export const responseSubstance = {
         const hasContent = Object.entries(content).some(([mediaType, media]) =>
           saysSomething(mediaType, media),
         )
-        // 3.2 makes `description` optional and adds `summary`: either one is
-        // substance.
         const described = [response.description, response.summary].some(hasText)
         check(hasContent || described, {
           op: entry,

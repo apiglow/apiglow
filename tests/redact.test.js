@@ -29,12 +29,9 @@ describe('redaction', () => {
     expect(r.request.body).toBe('{"token":"••••"}')
     expect(r.response.headers).toEqual([['x-echo', '••••']])
     expect(r.response.body).toBe('ok ••••')
-    // The original is not mutated
     expect(entry.request.url).toContain('s3cret')
   })
 
-  // A base64 key reads differently once the URL carries it: `+`, `/` and `=`
-  // are escaped in a query string, and a space becomes `+`.
   it('hides a secret the URL carries encoded, and templates it back', () => {
     const key = 'ab+c/d= e~'
     const query = new URLSearchParams([['key', key]]).toString()

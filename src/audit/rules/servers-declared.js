@@ -1,7 +1,3 @@
-// Docs readiness: with no `servers`, environment seeding has nothing to offer
-// and the reader must type a base URL by hand before the first try-it call.
-// One check for the whole document — this is a property of the schema, not of
-// an operation.
 export const serversDeclared = {
   id: 'servers-declared',
   category: 'readiness',

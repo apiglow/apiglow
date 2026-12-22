@@ -3,24 +3,6 @@ import { placeOf } from '../locate.js'
 import { pointer } from '../pointer.js'
 import { describeValue } from '../value-check.js'
 
-// Compositions that cannot mean what they say:
-// - `oneOf` / `anyOf` with a single member — a choice with no alternative:
-//   this documentation shows a "one of" heading over one variant, generators
-//   emit a union of one. Only a bare one: next to a description, `nullable` or
-//   any other keyword it is the 3.0 idiom for decorating a `$ref`, like a
-//   single-member `allOf`, which is never flagged.
-// - a member listed twice — in a `oneOf` an instance matching it then matches
-//   two members, and `oneOf` demands exactly one: never valid; in `anyOf` /
-//   `allOf` it is dead weight, and generators emit the type twice.
-// - `allOf` members declaring disjoint types (`string` and `object`): no
-//   instance satisfies them all.
-//
-// The first two read the source, where the members are written (a `$ref` is
-// its target's name there); the third the dereferenced schemas, where each
-// member's type is in sight. One check per defect, none otherwise; `defect`
-// shows which, in notation a reader of any language takes in — `oneOf: [Cat]`,
-// `#/components/schemas/Cat ×2`, `string ∩ object` — as `enum-valid`'s
-// `detail` does: the message is one string per rule.
 const COMPOSITIONS = ['oneOf', 'anyOf', 'allOf']
 
 export const compositionSanity = {
@@ -72,16 +54,11 @@ export const compositionSanity = {
   },
 }
 
-// How the finding names a member: what its `$ref` points to, or the member as
-// written, cut to a line.
 function memberLabel(member) {
   if (member && typeof member === 'object' && typeof member.$ref === 'string') return member.$ref
   return describeValue(member)
 }
 
-// What makes two written members the same: the target of a `$ref`, or the
-// member written out in full. A member that cannot be serialized (a YAML alias
-// looping back) has no verdict.
 function memberKey(member) {
   if (!member || typeof member !== 'object') return null
   if (typeof member.$ref === 'string' && Object.keys(member).length === 1)
@@ -93,10 +70,6 @@ function memberKey(member) {
   }
 }
 
-// The types each of the schema and its `allOf` members allows, intersected —
-// `integer` within `number` — and found empty → the type sets intersected, as
-// written (`string ∩ object`), or null. Members declaring no type constrain
-// nothing here.
 function disjointTypes(schema) {
   let allowed = null
   const written = []

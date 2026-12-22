@@ -7,8 +7,6 @@ import {
   SpecConfigError,
 } from '../src/specs.js'
 
-// Empty overrides for a specs[] entry: what `normalizeSpecsConfig` sets
-// when the host config declares nothing.
 const NO_OVERRIDES = {
   docsPages: [],
   announcements: [],
@@ -104,7 +102,6 @@ describe('normalizeSpecsConfig', () => {
       ],
     })
     expect(out.warnings).toHaveLength(4)
-    // Non-overridable: the reason is stated, and where to declare the key.
     expect(out.warnings[0]).toMatch(
       /"history" cannot be overridden per spec .*browser-wide.*declare it at the root/,
     )
@@ -112,7 +109,6 @@ describe('normalizeSpecsConfig', () => {
     expect(out.warnings[2]).toMatch(
       /"seo" cannot be overridden per spec .*served page.*declare it at the root/,
     )
-    // Unknown: simply ignored, but not silently.
     expect(out.warnings[3]).toMatch(/unknown key "colr"/)
   })
 
@@ -130,8 +126,6 @@ describe('normalizeSpecsConfig', () => {
     expect(out.warnings[0]).toMatch(
       /"theme\.custom" cannot be overridden per spec .*once at boot.*declare it at the root/,
     )
-    // Dropped, not merged: the effective config never carries a value that no
-    // consumer reads. The rest of the block still overrides.
     expect(out.specs[0].theme).toEqual({ default: 'acme', available: ['acme'] })
   })
 
@@ -188,7 +182,6 @@ describe('normalizeSpecsConfig', () => {
     expect(fromObject.specs[0].url).toBeNull()
     const json = JSON.stringify(doc)
     expect(normalizeSpecsConfig({ spec: json }).specs[0].spec).toBe(json)
-    // A specs[] entry can be inline, the others remote.
     const multi = normalizeSpecsConfig({
       specs: [
         { id: 'inline', spec: doc },
@@ -244,8 +237,6 @@ describe('resolveActiveSpecId', () => {
 })
 
 describe('resolveSpecConfig — effective config of the active spec', () => {
-  // Full root config, as produced by the shell (defaults merged
-  // with the host config): this is exactly what resolveSpecConfig receives.
   const ROOT = {
     openapi: { url: null, hide: ['tag:internal'] },
     theme: { default: 'light', available: ['light', 'dark'] },
@@ -281,8 +272,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     expect(out.scenarios).toEqual([])
   })
 
-  // The merge rules themselves live in docs-pages.test.js; what matters here
-  // is that the effective config goes through them at all.
   it('merges docs pages by identity, spec entries replacing in place', () => {
     const out = resolve({
       docsPages: [
@@ -303,8 +292,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     expect(out.environments[1].baseUrl).toBe('https://spec.test')
   })
 
-  // A platform-wide notice and an API-specific one are both true at once:
-  // neither side replaces the other, and the root's comes first.
   it('accumulates announcements, root first', () => {
     const root = { ...ROOT, announcements: [{ text: 'Migration on Sunday' }] }
     const out = resolveSpecConfig(root, spec({ announcements: [{ text: 'v1 is deprecated' }] }))
@@ -314,8 +301,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     ])
   })
 
-  // The file form reaches here as the string it was declared as: it is the
-  // shell that turns it into entries, once fetched.
   it('leaves the file form to the shell rather than merging a URL', () => {
     const root = { ...ROOT, announcements: '/news.json' }
     expect(resolveSpecConfig(root, spec({})).config.announcements).toEqual([])
@@ -325,8 +310,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     expect(resolve({ hide: ['/admin/*'] }).openapi.hide).toEqual(['tag:internal', '/admin/*'])
   })
 
-  // Same accumulation for overlays, and the order IS the application order: a
-  // spec's overlay edits what the root's overlays already produced.
   it('accumulates overlays, root first', () => {
     const root = { ...ROOT, openapi: { ...ROOT.openapi, overlays: ['/overlays/common.yaml'] } }
     const out = resolveSpecConfig(root, spec({ overlays: [{ overlay: '1.0.0', actions: [] }] }))
@@ -336,9 +319,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     ])
   })
 
-  // The starting patch is one document per spec, so it is the one openapi key
-  // that replaces — including at `null`, which is how a spec refuses the
-  // installation-wide one.
   it('replaces the starting patch instead of accumulating it', () => {
     const root = { ...ROOT, openapi: { ...ROOT.openapi, userOverlay: '/overlays/seed.yaml' } }
     expect(resolveSpecConfig(root, spec({})).config.openapi.userOverlay).toBe('/overlays/seed.yaml')
@@ -360,7 +340,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
       features: { scenarios: false },
       oauth: { specScheme: { clientId: 'spec-id' } },
     })
-    // Key not overridden: the root value remains.
     expect(out.tryIt).toEqual({ proxyUrl: null, requestCredentials: 'include' })
     expect(out.branding).toEqual({ productName: 'Payments', logoUrl: '/root.svg' })
     expect(out.theme).toEqual({ default: 'corporate', available: ['corporate'] })
@@ -401,7 +380,6 @@ describe('resolveSpecConfig — effective config of the active spec', () => {
     const out = resolveSpecConfig(broken, spec(), {})
     expect(out.config.tryIt.requestCredentials).toBe('same-origin')
     expect(out.warnings.join('\n')).toMatch(/requestCredentials/)
-    // A valid spec override renders the invalid root value moot.
     const fixed = resolveSpecConfig(broken, spec({ tryIt: { requestCredentials: 'include' } }), {})
     expect(fixed.config.tryIt.requestCredentials).toBe('include')
     expect(fixed.warnings).toEqual([])
@@ -419,9 +397,6 @@ describe('resolveSpecConfig — declared scenarios', () => {
   }
   const spec = (overrides = {}) => ({ id: 'payments', ...NO_OVERRIDES, ...overrides })
 
-  // An undeclared title stays empty rather than defaulting to the id: the
-  // document's own name is what labels the scenario once it loads, and the nav
-  // shows the id until then (docs/scenarios.md §3).
   it('reads root declarations in mono-spec mode, an undeclared title staying empty', () => {
     expect(resolveSpecConfig(ROOT, spec(), {}).config.scenarios).toEqual([
       {
@@ -479,8 +454,6 @@ describe('resolveSpecConfig — declared scenarios', () => {
     ])
   })
 
-  // The second carrier (docs/scenarios.md §3): the document itself in the
-  // config, for an installation that cannot serve a file next to its page.
   it('accepts a carried document instead of a url, and keeps both when both are there', () => {
     const document = { arazzo: '1.0.1', workflows: [] }
     const out = resolveSpecConfig(

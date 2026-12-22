@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isSubstantive } from '../src/audit/text.js'
 
-// What the `*-described` rules accept as documentation (docs/audit.md §4.2): a
-// placeholder or the name read back fills the slot and documents nothing.
 describe('isSubstantive', () => {
   it('accepts prose that says something', () => {
     expect(isSubstantive('Returns the pets, optionally filtered by status.')).toBe(true)

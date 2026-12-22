@@ -1,9 +1,5 @@
 import { templateNames, wellFormed } from '../path-template.js'
 
-// The mirror case of `path-param-declared`: a declared `in: path` parameter
-// whose name appears nowhere in the template. It is rendered as a required
-// field that goes nowhere — usually a rename that stopped halfway. A key
-// `path-syntax` rejects is that rule's alone, as there.
 export const pathParamInTemplate = {
   id: 'path-param-in-template',
   category: 'correctness',

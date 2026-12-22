@@ -17,14 +17,6 @@ import { el, text } from './dom.js'
 import { prettyJson } from './markdown.js'
 import { methodBadgeClass } from './method-colors.js'
 
-// Webhook simulator (competitive analysis, prio 1 — no competitor does this):
-// sends the event's example payload to the user's receiver URL, to test
-// their endpoint without waiting for a real trigger.
-// Simpler than the try-it: no auth (the call isn't targeting the API), no
-// history. It does read the selected environment's variables, because rule 11
-// binds every send path: a receiver URL, a header or a payload written with
-// {{var}} resolves here exactly as it does in the panel, and an unresolved one
-// blocks the send instead of leaving the literal on the wire.
 class ApiWebhookSimulator extends HTMLElement {
   #op = null
   #proxyUrl = null
@@ -53,13 +45,12 @@ class ApiWebhookSimulator extends HTMLElement {
   #resetFromOp() {
     const contents = this.#op.requestBody?.contents ?? []
     this.#state = {
-      // A single receiver URL, shared between webhooks: it's the same
-      // integration endpoint (ngrok, webhook.site…) being tested.
       url: readSpecPref('webhookSim.url', ''),
       mediaTypeIndex: 0,
       headerRows: initialHeaderRows(this.#op, contents[0]),
       body: prefillBody(contents[0]),
       proxyOn: false,
+      // Never persisted: a degraded no-cors send is chosen each time.
       fireAndForget: false,
     }
     this.#render()
@@ -67,8 +58,6 @@ class ApiWebhookSimulator extends HTMLElement {
 
   #render() {
     const op = this.#op
-    // Kept as references: the send path refills them in place rather than
-    // re-rendering the whole simulator.
     this.#ui.alerts = el('div', 'flex flex-col gap-2')
     this.#ui.response = el('div')
     this.#ui.noCorsNote = null
@@ -97,11 +86,8 @@ class ApiWebhookSimulator extends HTMLElement {
     const input = el('input', 'input input-sm w-full font-mono')
     input.type = 'url'
     input.placeholder = 'https://example.com/hooks/…'
-    // `labeledBlock` paints a heading, it does not name a field — six of its
-    // seven callers wrap a group, and this is the one that wraps a bare input.
-    // Without this the accessible name falls through to the placeholder, which
-    // axe accepts as a name and Orca reads out as "https://example.com/hooks/…
-    // entry": the field is labelled on screen and anonymous to a reader.
+    // `labeledBlock` draws a heading, not a label: without this the placeholder becomes the
+    // accessible name, and axe accepts it.
     input.setAttribute('aria-label', t('webhook.targetUrl'))
     input.value = this.#state.url
     input.addEventListener('input', () => {
@@ -188,9 +174,6 @@ class ApiWebhookSimulator extends HTMLElement {
       title.append(select)
     } else {
       title.append(
-        // `text-subtle`, not the `text-white/60` its twin in the try-it panel
-        // uses: that one sits inside the dark `api-code-panel`, this row is an
-        // ordinary section on base-100, where white ink is invisible.
         el('span', 'text-[11px] font-mono text-subtle truncate', text(contents[0].mediaType)),
       )
     }
@@ -212,9 +195,6 @@ class ApiWebhookSimulator extends HTMLElement {
     })
   }
 
-  // Escape hatch for a receiver that answers no CORS header at all: the event
-  // is delivered, nothing comes back. Off by default and never remembered —
-  // a degraded send has to be chosen each time, not inherited from a past one.
   #fireAndForgetSection() {
     if (!isNoCorsMethod(this.#op.method)) return null
     const toggle = el('input', 'toggle toggle-sm')
@@ -241,9 +221,6 @@ class ApiWebhookSimulator extends HTMLElement {
     return section
   }
 
-  // Recomputed on every header edit: which headers survive depends on their
-  // current name AND value (a Content-Type of text/plain passes, application/json
-  // doesn't), so a note computed once at toggle time would lie.
   #refreshNoCorsNote() {
     const box = this.#ui.noCorsNote
     if (!box) return
@@ -276,16 +253,11 @@ class ApiWebhookSimulator extends HTMLElement {
     return el('div', 'flex items-center gap-3', send, this.#ui.status)
   }
 
-  // Environment only, deliberately: host-provided credentials
-  // (docs/host-credentials.md) never reach this send. The call goes to the
-  // user's own receiver, not to the API — the same reason no auth is injected
-  // here (§5.1) forbids handing the host's token to that address.
+  // Environment only: host-provided credentials must never reach the user's own receiver.
   #variables() {
     return this.#envStore ? this.#envStore.variablesOf(this.#envStore.selected()) : {}
   }
 
-  // Every template of the request in one pass, so the message names all the
-  // missing variables at once rather than the first one to be hit.
   #resolveAll() {
     const variables = this.#variables()
     const state = this.#state
@@ -309,18 +281,13 @@ class ApiWebhookSimulator extends HTMLElement {
   }
 
   async #send() {
-    // The Send button is never disabled during the flight, unlike the try-it's:
-    // there is no Cancel here to hand the keyboard to, and a disabled button
-    // cannot hold focus — the reader would be dropped on <body> for the whole
-    // send, and that document-level focus change swallows the polite
-    // announcement of the outcome. This guard is what `disabled` was buying.
+    // Guard instead of a disabled button, which would lose the focus and silence the announcement
+    // of the outcome.
     if (this.#sending) return
     const state = this.#state
     this.#ui.alerts.replaceChildren()
     this.#ui.response.replaceChildren()
 
-    // Rule 11, before anything else: an unresolved {{var}} never reaches the
-    // URL parsing, let alone the wire.
     const resolved = this.#resolveAll()
     if (resolved.missing.length) {
       const message = t('tryit.missingVars', { names: resolved.missing.join(', ') })
@@ -344,8 +311,6 @@ class ApiWebhookSimulator extends HTMLElement {
     this.#ui.urlInput.classList.remove('input-error')
 
     const method = this.#op.method.toUpperCase()
-    // Filtered ourselves rather than left to the Headers guard: same result on
-    // the wire, but the dropped names are the ones the note already showed.
     const headers = state.fireAndForget
       ? partitionNoCorsHeaders(resolved.headers).kept
       : resolved.headers
@@ -358,11 +323,8 @@ class ApiWebhookSimulator extends HTMLElement {
       el('span', 'loading loading-spinner loading-xs'),
       text(` ${t('tryit.sending')}`),
     )
-    // The spinner is visual and stays visual: announcing "Sending…" here is the
-    // announcement that WINS against the outcome, because the live region
-    // collapses two messages made inside its debounce into one and a receiver
-    // on localhost answers well inside it. Orca said "Sending…" and never the
-    // status — the try-it never announces a departure either, for this reason.
+    // Not announced: a fast outcome falls within the live region delay, and only one of the two
+    // would be spoken.
     const startedAt = performance.now()
     try {
       const response = await fetch(url, {
@@ -373,8 +335,6 @@ class ApiWebhookSimulator extends HTMLElement {
         ...(state.fireAndForget ? { mode: 'no-cors' } : {}),
       })
       const durationMs = Math.round(performance.now() - startedAt)
-      // An opaque response carries status 0 and an unreadable body: reaching
-      // here is the only proof of delivery the browser will ever give us.
       if (response.type === 'opaque') {
         this.#renderOpaqueDelivery(target.href, durationMs)
         announce(t('webhook.sentOpaque'))
@@ -407,9 +367,6 @@ class ApiWebhookSimulator extends HTMLElement {
     }
   }
 
-  // Same presentation as the try-it: the facts first (raw error, request,
-  // duration), then the help. A receiver without CORS is the nominal case here — the
-  // proxy hint is therefore shown as soon as a proxy is configured.
   #renderNetworkError(error, requestedUrl, durationMs) {
     const facts = el(
       'div',
@@ -477,8 +434,6 @@ class ApiWebhookSimulator extends HTMLElement {
   }
 }
 
-// Content-Type inferred from the media type, then the headers declared by the webhook
-// (signature, etc.), pre-filled with their example if it exists.
 function initialHeaderRows(op, content) {
   const rows = []
   if (content?.mediaType) rows.push({ name: 'Content-Type', value: content.mediaType })
@@ -489,6 +444,5 @@ function initialHeaderRows(op, content) {
   return rows
 }
 
-// Same fixed pills as the try-it panel (off-theme navy background, rule 2).
 if (!customElements.get('api-webhook-simulator'))
   customElements.define('api-webhook-simulator', ApiWebhookSimulator)

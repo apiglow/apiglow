@@ -1,14 +1,3 @@
-// The one thing a snapshot cannot do: notice what the model GAINED and the
-// export quietly ignored. `llms-full.test.js` and `endpoint-markdown.test.js`
-// freeze the bytes we emit today — they stay green forever while a new
-// construct is modeled, rendered by the doc, and dropped on the floor by every
-// model-derived generator.
-//
-// So this file walks the other way round: from the normalized model's own
-// keys to the export. Every key a rich document produces is either emitted
-// (with a probe proving its content reaches the text) or explicitly waived
-// with a reason. A key that is neither belongs to a model that outgrew its
-// exports, and that is what fails here.
 import { readFileSync } from 'node:fs'
 import $RefParser from '@apidevtools/json-schema-ref-parser'
 import { describe, expect, it } from 'vitest'
@@ -21,8 +10,7 @@ const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
 const load = async (name) => buildModel(await $RefParser.dereference(fixture(name)))
 
-// Probes are substrings of the generated Markdown, chosen so that only the
-// key under test can produce them.
+// Each probe must be a substring that only the key under test can produce.
 const OP_EMITTED = {
   method: 'POST',
   path: '/things/{thingId}',
@@ -68,10 +56,6 @@ const DOC_WAIVED = {
   tags: 'the document tag list is nav metadata; each operation emits its own tags',
 }
 
-// `llms.txt` is an index, not the documentation: it exists to orient an agent
-// and hand it the next file to read. So more keys are legitimately waived here
-// than in `llms-full` — but each waiver has to say why an index does not carry
-// it, which is the difference between a scope decision and an oversight.
 const INDEX_EMITTED = {
   sourceVersion: 'OpenAPI 3.1.0',
   info: '# Completeness API',
@@ -94,8 +78,6 @@ const INDEX_WAIVED = {
   sourceDialect: 'recorded but never acted upon (every schema is read as 2020-12)',
 }
 
-// Collected rather than fail-fast: the interesting report is "here is
-// everything the export ignores", not the first key in declaration order.
 function assertCovered(subject, keys, emitted, waived, text) {
   const unlisted = []
   const missing = []
@@ -140,18 +122,11 @@ describe('model-derived exports keep pace with the model', () => {
     assertCovered('the llms.txt index', Object.keys(model), INDEX_EMITTED, INDEX_WAIVED, text)
   })
 
-  // The checklist proves each key reaches the text; this pins how. The other
-  // two snapshot fixtures are hand-written model literals that carry none of
-  // these constructs, so without this one the new emitters' formatting would
-  // be asserted by a `toContain` and nothing else.
   it('renders the whole construct set the same way run to run', async () => {
     const model = await load('completeness-3.1.json')
     expect(toLlmsFullText(model, { baseUrl: 'https://api.example.test/v9' })).toMatchSnapshot()
   })
 
-  // The docs zone is the other half of what the exports carry, and it has its
-  // own shapes (docs/docs-pages.md §2.1) — a kind added there must reach the
-  // index, or it exists for the reader and not for the agent.
   it('carries every docs entry kind into the llms.txt index', async () => {
     const model = await load('completeness-3.1.json')
     const text = toLlmsText(model, {
@@ -181,8 +156,6 @@ describe('model-derived exports keep pace with the model', () => {
     expect(text).toContain('- [GitHub](https://github.example.test/acme)')
   })
 
-  // The guard's own guard: a model key nobody listed must fail, or the two
-  // maps above would silently become a list of everything that ever existed.
   it('fails on a key that is neither emitted nor waived', () => {
     expect(() =>
       assertCovered('a probe model', ['brandNew'], OP_EMITTED, OP_WAIVED, 'irrelevant text'),

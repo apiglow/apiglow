@@ -1,19 +1,10 @@
 <!doctype html>
-<!-- Variant of app.html for the custom themes (docs/custom-themes.md): the two
-     channels side by side — three config-JSON definitions (extending, standalone,
-     in-place override of a built-in) and one host-CSS theme declared below.
-     `theme.default` stays a stock theme so the axe sweep judges daisyUI's own
-     contrast, not the fixture's invented colors. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>E2E themes — ApiGlow</title>
     <style>
-      /* Escape hatch (§6): a plain [data-theme] block in the host page, with
-         zero app involvement — only the name has to reach theme.available. It
-         beats the built CSS despite being parsed first, the built-in themes
-         living inside @layer base. */
       [data-theme='hostbrand'] {
         color-scheme: dark;
         --color-base-100: #101820;
@@ -23,9 +14,6 @@
         --color-primary: #14b8a6;
         --color-primary-content: #04201c;
       }
-      /* Same channel, but overriding a built-in name. Lower specificity than
-         daisyUI's own :is(…) rule and parsed earlier, yet it wins: the built-in
-         themes are layered and this block is not. */
       [data-theme='dark'] {
         --color-accent: #ff2d92;
       }

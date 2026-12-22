@@ -9,7 +9,6 @@ import {
 
 const response = (body, headers = {}) => new Response(body, { headers })
 
-// minimal `built` — output of `buildRequest` already validated (missing/errors empty).
 const builtRequest = (over = {}) => ({
   method: 'POST',
   url: 'https://api.test/v1/pets',
@@ -23,12 +22,8 @@ const builtRequest = (over = {}) => ({
   ...over,
 })
 
-// The real diagnosis sends a probe request: every failing send here injects a
-// stand-in, and the ones asserting on the verdict inject a speaking one. The
-// decision table itself is covered in insights.test.js.
 const noDiagnosis = async () => null
 
-// Captures fetch arguments and returns a controlled response.
 const fakeFetch = (result = new Response('{}', { status: 200 })) => {
   const calls = []
   const fn = async (url, init) => {
@@ -74,8 +69,6 @@ describe('send', () => {
     expect(result.url).toBe('https://proxy.io/?url=https%3A%2F%2Fapi.test%2Fv1%2Fpets')
   })
 
-  // tryIt.requestCredentials: the cookie-authenticated API case documented in
-  // the README — the only way the browser attaches a cross-origin cookie.
   it('forwards the configured credentials mode to fetch', async () => {
     const fetchImpl = fakeFetch()
     await send(builtRequest(), { fetchImpl, credentials: 'include' })
@@ -109,13 +102,9 @@ describe('send', () => {
     expect(sent).toBeInstanceOf(FormData)
     expect(sent.get('label')).toBe('photo')
     expect(sent.get('avatar')).toBe(file)
-    // The file content is not kept: a replay will not resend it.
     expect(result.requestBody).toBe('label=photo\navatar=@cat.png')
   })
 
-  // Encoding Object (§4.4): the only way a browser gives a part its own
-  // Content-Type is to make it a Blob, and a picked File is retyped rather
-  // than left with whatever the OS guessed from its extension.
   it('gives each part the content type its encoding declared', async () => {
     const fetchImpl = fakeFetch()
     const built = builtRequest({
@@ -161,7 +150,6 @@ describe('send', () => {
     const signal = AbortSignal.timeout(5000)
     await send(builtRequest(), { fetchImpl, signal })
     expect(fetchImpl.calls[0].init.signal).toBe(signal)
-    // No signal, no key: an undefined one would still reach fetch.
     const plain = fakeFetch()
     await send(builtRequest(), { fetchImpl: plain })
     expect('signal' in plain.calls[0].init).toBe(false)
@@ -206,8 +194,6 @@ describe('send', () => {
   })
 })
 
-// The buffer is a browser thing; here the lookup `send` performs is stubbed to
-// return the entry a real completed request would have published.
 describe('transfer snapshot', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -239,8 +225,6 @@ describe('transfer snapshot', () => {
     expect(result.transfer).toBeNull()
   })
 
-  // Same single lookup feeds the meter: the snapshot must not have cost the
-  // server-timing reading.
   it('still gives the meter its server time', async () => {
     publishTiming({
       nextHopProtocol: 'h2',
@@ -285,7 +269,6 @@ describe('failure diagnosis', () => {
     expect(ok.diagnosis).toBeNull()
     expect(asked).toEqual([])
 
-    // The proxy is what was fetched, so the proxy is what is diagnosed (§3.1).
     const failed = await send(builtRequest(), {
       fetchImpl: fakeFetch(new TypeError('Failed to fetch')),
       ...proxy,
@@ -296,8 +279,6 @@ describe('failure diagnosis', () => {
     ])
   })
 
-  // The meter is the immediate signal; the probe can take as long as an
-  // unreachable server takes to time out.
   it('runs after the meter has already reported the failure', async () => {
     const seen = []
     await send(builtRequest(), {
@@ -354,8 +335,6 @@ describe('history entry', () => {
     expect(entry.usedVariables).toHaveLength(2)
   })
 
-  // The display string alone would have to be parsed back to export or to
-  // replay: the structured shape travels next to it, contents excluded.
   it('carries the structured shape of a non-text body next to its display line', () => {
     const withFile = historyEntry({
       op,
@@ -372,7 +351,6 @@ describe('history entry', () => {
     })
     expect(withForm.request.form).toEqual([{ name: 'avatar', fileName: 'cat.png' }])
 
-    // A plain body stays plain: no empty keys added to every stored entry.
     const plain = historyEntry({ op, env, built: builtRequest() })
     expect('bodyFile' in plain.request).toBe(false)
     expect('form' in plain.request).toBe(false)
@@ -394,8 +372,6 @@ describe('history entry', () => {
     expect(entry.headersMs).toBeLessThanOrEqual(entry.durationMs)
   })
 
-  // Only what can't be recomputed from the entry is stored (network-insights
-  // decision 3); an entry that never got either simply carries nulls.
   it('carries the two network-insight fields, empty until something fills them', async () => {
     const built = builtRequest()
     const entry = historyEntry({ op, env, built })
@@ -460,8 +436,6 @@ describe('streamed body reading', () => {
     const body = '{"name":"pet 🐈"}'
     const { body: text, sizeBytes } = await readBodyWithProgress(response(body), () => {})
     expect(text).toBe(body)
-    // The emoji weighs 4 bytes: the size is indeed that of the transfer, not the
-    // number of characters.
     expect(sizeBytes).toBe(19)
   })
 

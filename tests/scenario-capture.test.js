@@ -79,9 +79,7 @@ describe('capture from history', () => {
 
   it('redoes the reverse path: resolved request → template', () => {
     const request = stepRequestFromEntry(entry(), OP)
-    // The path param becomes the variable that had produced it again…
     expect(request.path).toEqual({ petId: '{{petId}}' })
-    // …and the token is never captured in clear.
     expect(request.headers).toEqual([
       { name: 'Authorization', value: 'Bearer {{auth.bearerAuth}}' },
       { name: 'X-Trace', value: 'abc' },

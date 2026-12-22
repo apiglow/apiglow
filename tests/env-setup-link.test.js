@@ -30,8 +30,6 @@ const everything = (env) => {
   return selection
 }
 
-// Payload of an exact decoded size, spread over several variables so no single
-// value reaches the (smaller) value cap.
 const payloadOfBytes = (bytes) => {
   const vars = [
     ['a', ''],
@@ -79,8 +77,6 @@ describe('setup link codec', () => {
     const env = staging()
     const decoded = decodeSetupLink(encodeSetupLink(env))
     expect(decoded.env.variables).toEqual([
-      // The flag travels even though the value does not — that is what makes
-      // the recipient's field masked from birth.
       { name: 'auth.bearerAuth', value: '', sensitive: true },
       { name: 'tenant', value: 'acme', sensitive: false },
     ])
@@ -127,7 +123,6 @@ describe('setup link codec', () => {
       toBase64Url(JSON.stringify({ v: 1, env: { name: 'S', vars: [[42, 'v']] } })),
       toBase64Url(JSON.stringify({ v: 1, env: { name: 'S', vars: [['', 'v']] } })),
       toBase64Url(JSON.stringify({ v: 1, env: { name: 'S', vars: [{ name: 'k' }] } })),
-      // A name twice would preview twice and write once (decision 8).
       toBase64Url(
         JSON.stringify({
           v: 1,
@@ -157,7 +152,6 @@ describe('setup link codec', () => {
         }),
       ),
     )
-    // A color outside the closed palette says nothing about the content.
     expect(decoded.env.color).toBeNull()
     expect(decoded.env).toEqual({
       name: 'S',
@@ -181,7 +175,6 @@ describe('setup link caps', () => {
   })
 
   it('counts the bytes of a payload, not its characters', () => {
-    // Two bytes per « é »: a payload that fits as characters can still bust.
     const oversized = JSON.stringify({
       v: 1,
       env: { name: 'S', vars: [['k', 'é'.repeat(SETUP_CAPS.valueChars)]] },
@@ -230,17 +223,10 @@ describe('setup link caps', () => {
   })
 })
 
-// The builder (§3.5) owns no codec: it turns a form into a transient
-// environment plus an all-selected-except-uncarried selection and feeds the
-// encoder above. What is core about it is that property — the form's own live
-// refusal is guarded in e2e, and it exists precisely because a payload past a
-// cap is one the landing refuses.
 describe('setup link builder, core side', () => {
   beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}))
   afterEach(() => vi.restoreAllMocks())
 
-  // The builder's own shaping, called rather than restated: `rows` is the form
-  // field name it uses for variables.
   const fromForm = ({ rows = [], ...form }) => setupFormPayload({ ...form, variables: rows })
   const rowsOf = (count) =>
     Array.from({ length: count }, (_, i) => ({ name: `v${i}`, value: 'x', carry: true }))
@@ -256,20 +242,14 @@ describe('setup link builder, core side', () => {
       baseUrl: '  https://staging.example.com/v3  ',
       rows: [
         { name: '  tenant  ', value: '  acme  ', carry: true },
-        // A row the lead added and never named: a state to pass through, not an
-        // error to report.
         { name: '', value: 'orphan', carry: true },
       ],
       headers: [{ name: ' X-Tenant ', value: 'acme' }],
     })
     expect(env.name).toBe('Staging')
     expect(env.baseUrl).toBe('https://staging.example.com/v3')
-    // The name is trimmed, the value is not: a trailing space in a token is a
-    // value the lead typed, and only they know whether it belongs.
     expect(env.variables).toEqual([{ name: 'tenant', value: '  acme  ', sensitive: false }])
     expect(env.defaultHeaders).toEqual([{ name: 'X-Tenant', value: 'acme' }])
-    // Keyed by the trimmed name, so a row cannot be selected under one spelling
-    // and encoded under another.
     expect(selection.variables).toEqual({ tenant: true })
     expect(selection.headers).toEqual({ 'X-Tenant': true })
   })
@@ -279,7 +259,6 @@ describe('setup link builder, core side', () => {
     expect(codes({ name: 'Staging' })).toEqual([])
     expect(codes({ name: '' })).toEqual(['name'])
     expect(codes({ name: 'n'.repeat(SETUP_CAPS.nameChars + 1) })).toEqual(['nameChars'])
-    // Two rows over the same bound is one thing to fix, said once.
     expect(
       codes({
         name: 'S',
@@ -292,16 +271,12 @@ describe('setup link builder, core side', () => {
     expect(
       setupFormIssues(fromForm({ name: 'S', rows: [{ name: 'tenant' }, { name: 'tenant' }] }).env),
     ).toEqual([{ code: 'duplicate', name: 'tenant' }])
-    // The cap rides with the code: the wording is the component's, the number
-    // is never retyped there.
     expect(codes({ name: 'S', rows: rowsOf(SETUP_CAPS.variables + 1) })).toEqual(['variables'])
     expect(setupFormIssues(fromForm({ name: 'S', rows: rowsOf(51) }).env)[0].max).toBe(
       SETUP_CAPS.variables,
     )
   })
 
-  // The warning both generators show, over the form's own payload: it is the
-  // opt-in that makes it true, not the sensitive flag.
   it('warns only once a sensitive value is actually carried', () => {
     const withCarry = (carry) =>
       fromForm({ name: 'S', rows: [{ name: 'k', value: 'tok', sensitive: true, carry }] })
@@ -309,7 +284,6 @@ describe('setup link builder, core side', () => {
     expect(setupSharesSecret(off.env, off.selection)).toBe(false)
     const on = withCarry(true)
     expect(setupSharesSecret(on.env, on.selection)).toBe(true)
-    // Carried, but there is nothing to carry.
     const empty = fromForm({ name: 'S', rows: [{ name: 'k', sensitive: true, carry: true }] })
     expect(setupSharesSecret(empty.env, empty.selection)).toBe(false)
   })
@@ -331,8 +305,6 @@ describe('setup link builder, core side', () => {
     expect(decoded.env.baseUrl).toBe('https://staging.example.com/v3')
     expect(decoded.env.color).toBe('amber')
     expect(decoded.env.defaultHeaders).toEqual([{ name: 'X-Tenant', value: 'acme' }])
-    // The uncarried sensitive row is the skeleton: its name and its flag
-    // travel, its value does not (decision 4).
     expect(decoded.env.variables).toEqual([
       { name: 'auth.bearerAuth', value: '', sensitive: true },
       { name: 'tenant', value: 'acme', sensitive: false },
@@ -351,9 +323,6 @@ describe('setup link builder, core side', () => {
     })
   })
 
-  // Each of these is why the form refuses to encode rather than handing over a
-  // link: the landing would refuse it, and the recipient would only read
-  // "unreadable".
   it('produces a payload the landing refuses, once a form is past a cap', () => {
     expect(encodeForm({ name: 'S', rows: rowsOf(SETUP_CAPS.variables) })).not.toBeNull()
     expect(encodeForm({ name: 'S', rows: rowsOf(SETUP_CAPS.variables + 1) })).toBeNull()
@@ -370,7 +339,6 @@ describe('setup link builder, core side', () => {
         rows: [{ name: 'k', value: 'x'.repeat(SETUP_CAPS.valueChars + 1), carry: true }],
       }),
     ).toBeNull()
-    // Every value inside its own bound, and the payload still past the byte cap.
     const bulk = Array.from({ length: 4 }, (_, i) => ({
       name: `v${i}`,
       value: 'x'.repeat(SETUP_CAPS.valueChars),
@@ -389,8 +357,6 @@ describe('setup link builder, core side', () => {
         ],
       }),
     ).toBeNull()
-    // A variable and a header may share a name: two namespaces, and the
-    // decoder's own rejection is per list.
     expect(
       encodeForm({
         name: 'S',
@@ -435,7 +401,6 @@ describe('planSetup', () => {
       from: 'https://old.example.com',
       to: 'https://staging.example.com/v3',
     })
-    // Unchanged fields are absent, so the preview can only show real changes.
     expect(plan.color).toBeNull()
   })
 
@@ -445,7 +410,6 @@ describe('planSetup', () => {
       ...staging(),
       variables: [{ name: 'auth.bearerAuth', value: 'my-own-token', sensitive: true }],
     }
-    // The skeleton link: names travel, the secret does not.
     const plan = planSetup(decoded(env), { env: local })
     expect(plan.variables[0]).toEqual({
       name: 'auth.bearerAuth',
@@ -453,8 +417,6 @@ describe('planSetup', () => {
       value: 'my-own-token',
       sensitive: true,
     })
-    // A variable the link mentions and the local environment lacks is created,
-    // empty value or not.
     expect(plan.variables[1]).toEqual({
       name: 'tenant',
       action: 'add',
@@ -494,8 +456,6 @@ describe('planSetup', () => {
     }
     const local = {
       ...staging(),
-      // The recipient marked it sensitive in the manager: a link is not a
-      // reason to unmask it in the preview.
       variables: [{ name: 'token', value: 'mine', sensitive: true }],
     }
     const plan = planSetup(decoded(env, everything(env)), { env: local })
@@ -515,8 +475,6 @@ describe('planSetup', () => {
   })
 })
 
-// The write half of the landing. Its contract is negative as much as positive:
-// what the plan says to keep must reach no store call at all.
 describe('applySetupPlan', () => {
   const fakeStore = () => {
     const calls = { created: [], updated: [], variables: [], selected: null }
@@ -539,7 +497,6 @@ describe('applySetupPlan', () => {
     }
   }
 
-  // Through the codec, so the plan is built from what a link actually carries.
   const planFor = (link, env) =>
     planSetup(decodeSetupLink(encodeSetupLink(link, everything(link))), { env })
 

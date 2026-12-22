@@ -5,13 +5,9 @@ import { resolveSpecConfig } from '../src/specs.js'
 import { hostConfig } from '../src/config.js'
 import { auditInput, doc, okResponse } from './audit-context.js'
 
-// The rule configuration (docs/audit.md §2.2, §3): what it accepts, how it
-// re-grades a run, and how the report says it was used.
-
 const RULES = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
 const read = (raw) => readAuditConfig(raw, RULES)
 
-// A synthetic rule failing once at each pointer it is given.
 const rule = (id, severity, pointers, category = 'correctness') => ({
   id,
   category,
@@ -53,8 +49,6 @@ describe('readAuditConfig', () => {
     expect(config.overrides).toEqual([])
   })
 
-  // A misspelled key inside an override would otherwise drop the whole entry
-  // in silence — the config would look applied and change nothing.
   it('refuses an override that changes no rule, or carries a key it does not know', () => {
     expect(read({ overrides: [{ paths: ['/x'], rule: { a: 'off' } }] }).errors).toEqual([
       'audit.overrides[0].rules: missing — an override changes rules',
@@ -156,7 +150,6 @@ describe('a configured run', () => {
     const raised = run({ rules: { a: 'error' } }, rules)
     expect(plain.categories[0].findings[0].severity).toBe('info')
     expect(raised.categories[0].findings[0].severity).toBe('error')
-    // info failed (1) + error passed (3) → 75; error failed (3) + error passed (3) → 50.
     expect(plain.score).toBe(75)
     expect(raised.score).toBe(50)
   })
@@ -203,8 +196,6 @@ describe('auditProfile', () => {
   })
 })
 
-// The `audit` block of a multi-spec install: the spec's rules win by id, the
-// overrides accumulate, root first.
 describe('per-spec rule configuration', () => {
   it('merges the root block with the spec one', () => {
     const config = hostConfig({

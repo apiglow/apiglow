@@ -1,20 +1,5 @@
 import { listOf } from '../../openapi/model.js'
 
-// A schema no finite instance can satisfy: it requires a property whose schema
-// requires, directly or a few hops further, the schema itself again — a Node
-// with a required `child` that is a Node — with nothing on the way to stop the
-// chain: no `null` allowed, no alternative (`oneOf` / `anyOf`), no array that
-// may be empty. A valid instance would have to be infinite. Validators reject
-// every payload, generators emit a type whose constructor needs an instance of
-// itself, and this documentation's sample stops at its depth limit with a
-// value the API would refuse.
-//
-// Conservative by design (rule 7 keeps the walk bounded): an edge is a
-// required property — of the schema or of an `allOf` member — whose schema is a
-// plain object (declared `object`, or untyped with object keywords), or a
-// required array with `minItems` ≥ 1 of such objects. A cycle of those edges,
-// found over `ctx.schemas` by identity (the dereferenced document makes a
-// recursive `$ref` a cycle of objects), is one finding, at its first schema.
 const MAX_ALLOF_DEPTH = 8
 
 export const recursionUnsatisfiable = {
@@ -38,8 +23,6 @@ export const recursionUnsatisfiable = {
   },
 }
 
-// The schemas `schema` cannot exist without: one per required property that
-// forces an object, with the property's name.
 function requiredTargets(schema) {
   const parts = []
   const gather = (part, depth) => {
@@ -64,8 +47,6 @@ function requiredTargets(schema) {
   return targets
 }
 
-// Through arrays of arrays too: the `items` chain is followed iteratively, and
-// a recursive array (`A = array of A`) forces nothing — no object ever ends it.
 function forcedObject(schema) {
   const seen = new Set()
   let current = schema
@@ -94,9 +75,7 @@ function nullable(schema) {
   return Array.isArray(schema.type) && schema.type.includes('null')
 }
 
-// Tarjan's algorithm, iterative (a deep schema graph must not exhaust the
-// stack) → the components that hold a cycle: several nodes, or one with an
-// edge to itself.
+// Tarjan's algorithm, iterative: recursion could overflow the stack on a deep schema graph.
 function stronglyConnected(count, edgesOf) {
   const indexOf = new Array(count).fill(-1)
   const low = new Array(count).fill(0)

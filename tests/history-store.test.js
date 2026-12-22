@@ -1,14 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HistoryStore } from '../src/storage/history.js'
 
-// The IndexedDB layer is the one place where a silent bug means the user's
-// disk fills up, so it gets real tests despite Vitest being core-only: a fake
-// IndexedDB is enough, no DOM environment needed (rule: vitest.config.js stays
-// node-only).
-
 const DAY = 24 * 3600 * 1000
-// Timestamps must stay inside the default 30-day window: the age purge runs on
-// every add and would silently delete a fixture pinned at an absolute epoch.
+// Relative to now: the 30-day age purge runs on every add and would delete a fixture pinned at a
+// fixed date.
 const NOW = Date.now()
 const ago = (ms) => NOW - ms
 
@@ -57,8 +52,6 @@ describe('write and read', () => {
     expect(changes).toBe(3)
   })
 
-  // What the retention line and the settings panel both read: a per-spec count
-  // there would announce a bound the store is not applying.
   it('counts and dates the whole store, even from a scoped handle', async () => {
     const pets = new HistoryStore({}, { specId: 'pets', scoped: true })
     await pets.add(entry({ timestamp: ago(2000), opId: 'a' }))
@@ -127,8 +120,6 @@ describe('retention purge', () => {
   })
 
   it('applies whichever rule bites first', async () => {
-    // The count cap alone would keep all five; the age cap alone would keep
-    // three. Both run in the same purge, so only the recent ones survive.
     const both = new HistoryStore({ maxEntries: 10, maxAgeDays: 1 })
     await both.clear()
     for (let i = 0; i < 2; i++)
@@ -139,16 +130,12 @@ describe('retention purge', () => {
     expect(kept.every((id) => id.startsWith('new'))).toBe(true)
   })
 
-  // The boundaries, where an off-by-one silently drops a request the user still
-  // expects to find: exactly `maxEntries` entries, and an entry just inside the
-  // age window.
   it('keeps exactly maxEntries without dropping one', async () => {
     const capped = new HistoryStore({ maxEntries: 3 })
     await capped.clear()
     for (let i = 1; i <= 3; i++)
       await capped.add(entry({ timestamp: ago(10_000 - i * 1000), opId: `op${i}` }))
     expect((await capped.list()).map((e) => e.opId)).toEqual(['op3', 'op2', 'op1'])
-    // One over the cap drops the oldest, and only the oldest.
     await capped.add(entry({ timestamp: NOW, opId: 'op4' }))
     expect((await capped.list()).map((e) => e.opId)).toEqual(['op4', 'op3', 'op2'])
   })

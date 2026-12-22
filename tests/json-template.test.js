@@ -35,7 +35,6 @@ describe('parseBodyTemplate', () => {
   it('returns null on a body that is not JSON, template or not', () => {
     expect(parseBodyTemplate('{"a": ')).toBeNull()
     expect(parseBodyTemplate('   ')).toBeNull()
-    // Not a lone token: nothing to quote, the text stays invalid.
     expect(parseBodyTemplate('{"a": {{ not a token }}}')).toBeNull()
   })
 

@@ -1,10 +1,5 @@
 import { MASK, redactEntry } from './redact.js'
 
-// "Full debug" export (plain text): EVERYTHING the tool knows about an
-// entry — context, request (line, headers, body), response (status,
-// headers, body), error, variables used. Pure function, tested by snapshot.
-// Designed to be pasted as-is into a ticket or a chat.
-
 function headerLines(headers) {
   const entries = Array.isArray(headers) ? headers : Object.entries(headers ?? {})
   return entries.map(([name, value]) => `${name}: ${value}`)

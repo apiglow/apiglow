@@ -5,11 +5,6 @@ import { buildModel, loadInlineApiModel, SchemaLoadError } from '../src/openapi/
 import { toSerializable } from '../src/openapi/model.js'
 import { convertSwagger2, isSwagger2 } from '../src/openapi/swagger2.js'
 
-// Session 5 of docs/openapi-coverage.md: Swagger 2.0 read by conversion. Two
-// levels of test, deliberately — the converted DOCUMENT (this is where the
-// conversion table is pinned, field by field) and the normalized MODEL reached
-// through the ordinary loader (this is where "the app renders it" is proved).
-
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
 const petstore = () => fixture('petstore-2.0.json')
@@ -48,14 +43,11 @@ describe('document conversion', () => {
     const doc = converted()
     expect(doc.openapi).toBe('3.0.4')
     expect(doc['x-converted-from']).toBe('2.0')
-    // Vendor extensions are the author's, and they survive the conversion.
     expect(doc['x-vendor-note']).toEqual({ kept: true })
     expect(doc.swagger).toBeUndefined()
   })
 
   it('builds one server per http(s) scheme, basePath trailing slash removed', () => {
-    // `wss` is dropped: nothing in this app can send to it, and a server URL
-    // every request fails against is worse than one server fewer.
     expect(converted().servers).toEqual([
       { url: 'https://api.example.com/v2' },
       { url: 'http://api.example.com/v2' },
@@ -91,15 +83,11 @@ describe('document conversion', () => {
         format: 'int32',
         default: 20,
         maximum: 100,
-        // The boolean form is 3.0's own spelling; `model.js` is what turns it
-        // into the numeric bound.
         exclusiveMaximum: true,
         minimum: 1,
       },
     })
-    // A path item's shared parameters stay shared: the operation declares none.
     expect(opOf(converted(), '/pets/{petId}', 'get').parameters).toBeUndefined()
-    // A path parameter is required by definition, whatever the source said.
     expect(converted().paths['/pets/{petId}'].parameters[0]).toMatchObject({
       name: 'petId',
       in: 'path',
@@ -118,8 +106,6 @@ describe('document conversion', () => {
         original: param['x-original-collection-format'],
       }
     }
-    // `multi` is the only exploded one; `csv` is 2.0's default and has to be
-    // said out loud in a query, where 3.0's default is the exploded form.
     expect(serialization('status')).toEqual({ style: 'form', explode: true, original: undefined })
     expect(serialization('tags')).toEqual({ style: 'form', explode: false, original: undefined })
     expect(serialization('ids')).toEqual({
@@ -132,10 +118,7 @@ describe('document conversion', () => {
       explode: false,
       original: undefined,
     })
-    // No tab-delimited style in 3.0: comma, and the marker that says so.
     expect(serialization('fields')).toEqual({ style: 'form', explode: false, original: 'tsv' })
-    // `spaceDelimited` is query-only in 3.0, so the same format in a header has
-    // no spelling at all — `simple` plus the marker.
     expect(serialization('X-Regions')).toEqual({
       style: undefined,
       explode: undefined,
@@ -149,8 +132,6 @@ describe('document conversion', () => {
     expect(post.requestBody.required).toBe(true)
     expect(post.requestBody.description).toBe('Pet to add to the store')
     expect(Object.keys(post.requestBody.content)).toEqual(['application/json', 'application/xml'])
-    // Same schema OBJECT under both media types: normalization memoizes by
-    // identity, so the model holds one node instead of two copies.
     const [json, xml] = Object.values(post.requestBody.content)
     expect(json.schema).toBe(xml.schema)
     expect(json.schema.$ref).toBe('#/components/schemas/NewPet')
@@ -184,7 +165,6 @@ describe('document conversion', () => {
         labels: { type: 'array', items: { type: 'string' } },
       },
     })
-    // A form field's collection format becomes the part's Encoding Object.
     expect(multipart.encoding).toEqual({ labels: { style: 'form', explode: true } })
   })
 
@@ -194,7 +174,6 @@ describe('document conversion', () => {
     expect(form.requestBody.content['application/x-www-form-urlencoded'].schema.required).toEqual([
       'name',
     ])
-    // No `consumes` to go by: the file field is what says multipart.
     const doc = structuredClone(petstore())
     doc.paths['/pets/{petId}'].post.consumes = undefined
     doc.consumes = undefined
@@ -205,19 +184,14 @@ describe('document conversion', () => {
 
   it('spreads a response schema over produces, and keys examples by media type', () => {
     const ok = opOf(converted(), '/pets', 'get').responses['200']
-    // The operation narrows `produces` to JSON alone.
     expect(Object.keys(ok.content)).toEqual(['application/json'])
     expect(ok.content['application/json'].example).toEqual([{ id: 1, name: 'Rex' }])
     expect(ok.headers['X-Next']).toEqual({
       description: 'Next page token',
       schema: { type: 'string' },
     })
-    // A response header cannot be serialized by this app, but the delimiter it
-    // announced is still part of what the document says.
     expect(ok.headers['X-Pages'].schema['x-original-collection-format']).toBe('ssv')
-    // A response with no schema gets no content at all.
     expect(opOf(converted(), '/pets', 'post').responses['405'].content).toBeUndefined()
-    // `type: file` is 2.0's way of saying bytes.
     const photo = opOf(converted(), '/pets/{petId}/photo', 'get').responses['200']
     expect(photo.content).toEqual({ 'image/png': { schema: { type: 'string', format: 'binary' } } })
   })
@@ -240,8 +214,6 @@ describe('document conversion', () => {
     expect(doc.components.responses.Unexpected.content['application/json'].schema.$ref).toBe(
       '#/components/schemas/Error',
     )
-    // A body parameter is not a `components.parameters` entry: 3.0 has none, and
-    // its media types depend on the operation that uses it.
     expect(Object.keys(doc.components.parameters)).toEqual(['ApiKeyHeader'])
   })
 
@@ -249,7 +221,6 @@ describe('document conversion', () => {
     const doc = structuredClone(petstore())
     doc.paths['/pets'].get.responses['200'].schema = { $ref: 'shared.json#/definitions/Pet' }
     const out = convertSwagger2(doc)
-    // `shared.json` was never converted: its `definitions` are still there.
     expect(out.paths['/pets'].get.responses['200'].content['application/json'].schema.$ref).toBe(
       'shared.json#/definitions/Pet',
     )
@@ -273,8 +244,6 @@ describe('document conversion', () => {
         },
       },
     })
-    // An implicit flow has no token URL, a client-credentials one no
-    // authorization URL — 2.0 spelled the latter `application`.
     expect(schemes.implicit_auth.flows.implicit).toEqual({
       authorizationUrl: 'https://example.com/oauth/authorize',
       scopes: { 'read:pets': 'read your pets' },
@@ -286,10 +255,7 @@ describe('document conversion', () => {
 
   it('rewrites the schema-level divergences 2.0 spelled differently', () => {
     const pet = converted().components.schemas.Pet
-    // 2.0's discriminator is the property name; 3.0 wraps it, which is what the
-    // model's polymorphism support reads.
     expect(pet.discriminator).toEqual({ propertyName: 'petType' })
-    // `x-nullable` was the era's spelling of nullability. Translated, not kept.
     expect(pet.properties.tag).toEqual({ type: 'string', nullable: true })
     expect(pet.properties.tag['x-nullable']).toBeUndefined()
   })
@@ -343,8 +309,6 @@ describe('the converted document through the whole pipeline', () => {
   it('gives the try-it the same shapes a 3.x document would', async () => {
     const { model } = await loaded()
     const list = modelOp(model, 'listPets')
-    // Path-level parameters are inherited, and the header one came from the path
-    // item of a 2.0 document.
     expect(list.parameters.map((p) => `${p.in}:${p.name}`)).toEqual([
       'header:X-Trace',
       'query:status',
@@ -356,8 +320,6 @@ describe('the converted document through the whole pipeline', () => {
       'query:limit',
     ])
     const limit = list.parameters.find((p) => p.name === 'limit')
-    // Newest-wins, applied by the model on the 3.0 document the converter made:
-    // the boolean bound became the numeric one.
     expect(limit.schema.exclusiveMaximum).toBe(100)
     expect(limit.allowEmptyValue).toBe(true)
 
@@ -365,8 +327,6 @@ describe('the converted document through the whole pipeline', () => {
     const multipart = upload.requestBody.contents[0]
     expect(multipart.mediaType).toBe('multipart/form-data')
     expect(multipart.schema.properties.map((p) => p.name)).toEqual(['metadata', 'file', 'labels'])
-    // What `bodyKind` reads to give the field a file picker instead of a text
-    // input — the same node a 3.x `format: binary` produces.
     expect(multipart.schema.properties[1].schema).toMatchObject({
       kind: 'primitive',
       type: 'string',
@@ -379,9 +339,6 @@ describe('the converted document through the whole pipeline', () => {
     const { model } = await loaded()
     const pet = modelOp(model, 'getPet').responses[0].contents[0].schema
     expect(pet.discriminator).toMatchObject({ propertyName: 'petType' })
-    // The subtypes point back at the parent through `allOf`: the model's
-    // reverse index is what finds them, and a converted 2.0 document is the
-    // shape it exists for.
     expect(pet.discriminator.mapping.map((entry) => entry.key)).toEqual(['Dog', 'Cat'])
   })
 
@@ -403,9 +360,6 @@ describe('the converted document through the whole pipeline', () => {
   })
 })
 
-// Only what the conversion's own output must satisfy. The rule that reads the
-// approximation markers (`conversion-approximation`) has its fixtures with the
-// other version-awareness rules, in `audit-rules-version.test.js`.
 describe('audit of a converted document', () => {
   const report = async () => auditSchema(await loadInlineApiModel(petstore()))
   const findings = (result, ruleId) =>
@@ -414,10 +368,7 @@ describe('audit of a converted document', () => {
   it('never flags 3.0 spellings as legacy: the document declares 3.0.4', async () => {
     const result = await report()
     expect(result.openapi).toBe('3.0.4')
-    // `nullable` and the boolean `exclusiveMaximum` are what the conversion
-    // produced, and they are correct in the version it produced them for.
     expect(findings(result, 'version-legacy')).toEqual([])
-    // Nor ahead of it: nothing in the converted document is a 3.1+ construct.
     expect(findings(result, 'version-construct')).toEqual([])
   })
 })

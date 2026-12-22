@@ -173,7 +173,7 @@ a layout a desktop viewport could exercise (§3.1).
 contract **stays pinned to the `chromium` project**: budgets are a
 regression tripwire, not a cross-engine benchmark, and per-engine
 calibration would only add flakiness without a user-facing claim behind
-it. Documented as such next to the budgets.
+it.
 
 ### 4.4 Desktop specs at mobile viewports
 

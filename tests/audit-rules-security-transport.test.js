@@ -9,12 +9,8 @@ import { serverPlaceholder } from '../src/audit/rules/server-placeholder.js'
 import { normalizeDocument } from '../src/openapi/model.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The security rules of docs/audit.md §4.8 on transport and credentials.
-
 const run = (rule, document) => runRule(rule, auditContext(document))
-// A document whose 3.2 `$self` the loader resolved to `baseUri`.
 const runAt = (rule, document, baseUri) => runWith(rule, document, { baseUri })
-// `documentUrl`: where the loader read a document without `$self` from.
 const runWith = (rule, document, options) =>
   runRule(
     rule,
@@ -139,7 +135,6 @@ describe('server-https', () => {
       documentUrl: 'http://api.example.com/openapi.json',
     })
     expect(read.findings.map((f) => f.params.url)).toEqual(['http://api.example.com/v1'])
-    // Read off the disk (the CLI): no web address, no verdict.
     const onDisk = runWith(serverHttps, doc({ servers }), {
       documentUrl: 'file:///srv/openapi.json',
     })

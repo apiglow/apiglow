@@ -168,6 +168,8 @@ it shares the `#/op/…` route.
 
 ### Content rules
 
+- **The sitemap carries no `<lastmod>`**: the bake only knows when it ran, not
+  when the documentation changed.
 - **Markdown mirrors** come from the existing `toEndpointMarkdown` /
   `toDocsPageMarkdown`, uninterpolated (`{{var}}` stays literal, as in
   the in-app exports — `architecture.md` §5.8).

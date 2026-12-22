@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { effectiveBaseUrl } from '../src/openapi/request-builder.js'
 import { serverAddress, serverTemplate, serverUrl } from '../src/openapi/servers.js'
 
-// A server URL is a template (src/openapi/servers.js): its variables take their
-// defaults where the app needs a URL, and become environment variables where
-// an environment is seeded from it.
-
 const REGIONAL = {
   url: '{scheme}://{region}.api.example.com/{basePath}',
   variables: [
@@ -34,8 +30,6 @@ describe('server URL templates', () => {
     expect(serverUrl(server)).toBe('https://host.example/api/v3')
     expect(serverTemplate(server)).toBe('https://host.example/api/{{version}}')
     expect(serverUrl(server, 'https://other.example/')).toBe('https://other.example/api/v3')
-    // The case the default exists for: a pinned operation server that is
-    // relative, which nothing else hands a base to.
     expect(effectiveBaseUrl({ servers: [server] }, 'https://env.example.com')).toBe(
       'https://host.example/api/v3',
     )

@@ -1,6 +1,5 @@
 .PHONY: check full
 
-# The stages of the CI quality job, in its order: the last two read the build.
 check:
 	npx biome ci
 	npm run check:invariants

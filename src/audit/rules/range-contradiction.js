@@ -1,15 +1,5 @@
 import { numericBounds } from '../value-check.js'
 
-// Bounds no value can satisfy: `minimum` above `maximum` (or equal to it with
-// either bound exclusive, in 3.0's boolean spelling or 3.1's numeric one),
-// `minLength` above `maxLength`, `minItems` above `maxItems`, `minProperties`
-// above `maxProperties`, `minContains` above `maxContains`, a `multipleOf` that
-// is not above zero, a length or count bound below zero. JSON Schema requires
-// the last two; the others are legal and empty: every value is rejected, so
-// the field can never be sent and a response holding it is always invalid.
-// This documentation shows the bounds as written, side by side.
-//
-// One check per contradiction, none otherwise.
 const PAIRS = [
   ['minLength', 'maxLength'],
   ['minItems', 'maxItems'],
@@ -46,8 +36,6 @@ export const rangeContradiction = {
   },
 }
 
-// The numeric bounds, both spellings of exclusivity unified (`numericBounds`)
-// → the first contradiction, as { at, keys } naming the keywords as written.
 function numericContradiction(schema) {
   const bounds = numericBounds(schema)
   const side = (inclusive, exclusive) =>
@@ -56,7 +44,6 @@ function numericContradiction(schema) {
       .map((keyword) => ({
         value: bounds[keyword],
         exclusive: keyword === exclusive,
-        // 3.0 writes an exclusive bound as the bound plus a boolean beside it.
         keys: keyword === exclusive && schema[keyword] === true ? [inclusive, keyword] : [keyword],
       }))
   const lower = side('minimum', 'exclusiveMinimum')

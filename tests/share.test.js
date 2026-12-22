@@ -54,7 +54,6 @@ describe('sharing a request via URL', () => {
     const decoded = decodeShareState(encoded)
     expect(decoded.query.token).toBe('{{auth.bearerAuth}}')
     expect(decoded.headers[0].value).toBe('Bearer {{auth.bearerAuth}}')
-    // Templates already in place remain intact.
     expect(decoded.body).toBe('{"key":"{{auth.bearerAuth}}","template":"{{auth.bearerAuth}}"}')
   })
 
@@ -66,7 +65,6 @@ describe('sharing a request via URL', () => {
   it('returns null for any unreadable payload or unknown version', () => {
     expect(decodeShareState('not-base64-!!!')).toBeNull()
     expect(decodeShareState('')).toBeNull()
-    // Valid JSON but not a payload: version missing.
     expect(decodeShareState(btoa('{"foo":1}').replace(/=+$/, ''))).toBeNull()
   })
 

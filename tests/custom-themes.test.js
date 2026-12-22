@@ -20,7 +20,6 @@ describe('token whitelist', () => {
   })
 
   it('lists the built-in themes the build ships', () => {
-    // 35 standard daisyUI themes + the signature pair.
     expect(BUILTIN_THEMES).toHaveLength(37)
     expect(BUILTIN_THEMES).toContain('light')
     expect(BUILTIN_THEMES).toContain('dark')

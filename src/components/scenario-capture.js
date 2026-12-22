@@ -2,10 +2,6 @@ import { t } from '../i18n/index.js'
 import { el, text } from './dom.js'
 import { detailsDropdown } from './dropdown.js'
 
-// "Add to a scenario" button shared by the try-it and history
-// (docs/scenarios.md §5.4). `capture` is provided by the shell:
-//   { list: () => [{ id, name }], add: async (scenarioId|null, step) => void }
-// scenarioId null = create a new scenario. `getStep` returns { opId, request }.
 export function captureButton(
   capture,
   getStep,
@@ -29,8 +25,6 @@ export function captureButton(
     await capture.add(scenarioId, getStep())
   }
 
-  // Rebuilt on open: the list of local scenarios changes underneath the
-  // panel (creation from the nav, previous capture).
   dropdown.details.addEventListener('toggle', () => {
     if (!dropdown.details.open) return
     const items = capture.list().map((scenario) => {
@@ -44,8 +38,6 @@ export function captureButton(
     create.type = 'button'
     create.dataset.scenarioTarget = 'new'
     create.addEventListener('click', () => pick(null))
-    // replaceChildren has no null-filtering of its own (unlike `el`): a
-    // falsy child would be stringified into a literal "null" text node.
     const separator = items.length
       ? [el('li', 'pointer-events-none', el('div', 'divider my-0'))]
       : []

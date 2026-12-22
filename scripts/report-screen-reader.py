@@ -1,27 +1,10 @@
 #!/usr/bin/env python3
-# What a screen reader actually says while a keyboard walks apiglow.
-# **Informative: it gates nothing**, and it is the one report in this tree that
-# cannot be a Playwright spec — axe judges the DOM, the keyboard sweep judges
-# the walk, and neither hears anything. Orca does: it is driven here for real,
-# on real Gecko, and its own speech log is the transcript
-# (docs/architecture.md §12).
-#
-# Python, alone in a tree of .mjs, because the platform accessibility API on
-# Linux is AT-SPI and its bindings are GObject-introspection ones — Node has no
-# way to register for a focus event or to synthesize a key through the
-# accessibility registry.
-#
-# Nothing is spoken out loud: speech-dispatcher is pointed at a `printf` in a
-# throwaway config, so the machine stays silent and the transcript still comes
-# out of Orca, which logs what it is about to say before saying it.
-#
-# Requires: Linux, `orca`, `Xvfb`, and the Firefox the e2e toolchain already
-# downloaded (the distribution one is usually a confined snap, invisible to the
-# accessibility bus). Serve the app first:
-# `PORT=4173 npm run preview:cdn`.
+# Walks apiglow by keyboard with a real Orca and prints what it says (Linux only).
+# Requires `orca`, `Xvfb` and Playwright's Firefox: a distribution snap is invisible
+# to the accessibility bus. Serve the app first: `PORT=4173 npm run preview:cdn`.
 #
 #   SR_URL=…    the page to walk (default: the CDN-preview demo)
-#   SR_ONLY=…   run only the acts whose title contains this, while iterating
+#   SR_ONLY=…   run only the acts whose title contains this
 import json
 import os
 import pathlib
@@ -52,23 +35,13 @@ def preflight():
     return str(builds[-1])
 
 
-# The whole run needs an X display and a session bus of its own: a private bus
-# keeps the desktop's own applications out of the accessibility tree, so the
-# transcript holds nothing but this browser.
 if os.environ.get(INNER) != "1":
     preflight()
-    # Every daemon under xvfb-run inherits fd 1 — dbus alone writes thirty
-    # lines there before the first key is pressed, and the X server signs off
-    # with a fatal-looking IO error on teardown. So fd 1 becomes stderr for the
-    # whole tree, and the real stdout rides down on a spare descriptor that
-    # only the transcript writes to: `> transcript.md` catches the report and
-    # nothing else.
     keep = os.dup(1)
     os.set_inheritable(keep, True)
     os.dup2(2, 1)
     os.environ[REPORT_FD] = str(keep)
-    # Marked BEFORE the exec, which never returns: an unmarked child re-execs
-    # itself, and one display per generation is a fork bomb with a screen.
+    # Set before the exec: an unmarked child would re-exec itself forever.
     os.environ[INNER] = "1"
     os.execvpe(
         "xvfb-run",
@@ -101,7 +74,6 @@ ORCA_PREFS = {
         "speechServerFactory": "speechdispatcherfactory",
         "startingProfile": ["Default", "default"],
         "firstStart": False,
-        # Key echo would drown the transcript in "tabulation".
         "enableKeyEcho": False,
         "enableEchoByCharacter": False,
         "enableEchoByWord": False,
@@ -167,15 +139,11 @@ class Reader:
         prefs.mkdir(parents=True, exist_ok=True)
         (prefs / "user-settings.conf").write_text(json.dumps(ORCA_PREFS))
         xdg = self._silent_tts()
-        # A speech-dispatcher daemon outlives its client and is reached through
-        # a well-known socket: left running, Orca reconnects to whatever config
-        # it was started with — the system one, on the machine's speakers.
+        # A daemon already running would be reused with its own config, on the speakers.
         subprocess.run(["pkill", "-f", "speech-dispatcher"], capture_output=True)
         time.sleep(1)
         self.orca = subprocess.Popen(
             ["orca", "--replace", "--user-prefs", str(prefs), "--debug-file", str(LOG)],
-            # C.utf8 rather than the desktop's locale: Orca ships translated,
-            # and a French transcript would say nothing about an English UI.
             env=dict(os.environ, LANG="C.utf8", LANGUAGE="en", LC_ALL="C.utf8",
                      XDG_CONFIG_HOME=str(xdg), PULSE_SERVER="/dev/null",
                      SPEECHD_ADDRESS=f"unix_socket:{WORK / 'speechd.sock'}"),
@@ -199,8 +167,7 @@ class Reader:
 
     def _listen(self):
         def on_focus(event):
-            # The same event carries focus gained (detail1=1) and lost (0):
-            # recording both makes "what has focus" alternate with what left it.
+            # detail1 is 1 when focus is gained, 0 when it is lost.
             if event.detail1 != 1:
                 return
             try:
@@ -221,7 +188,6 @@ class Reader:
                 p.kill()
         subprocess.run(["pkill", "-f", "speech-dispatcher"], capture_output=True)
 
-    # -- observing ---------------------------------------------------------
     def ready(self, needle, timeout=60):
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -254,15 +220,9 @@ class Reader:
         return self.focus[-1] if self.focus else (None, None)
 
     def mark(self, label):
-        """Opens the window the next action's speech is filed under.
-
-        Marked before the action, never after: what a press makes the reader
-        hear arrives while the press is settling, and a mark placed afterwards
-        files every line one step early.
-        """
+        """Call before the action: its speech arrives while the press settles."""
         self.marks.append((clock(), label))
 
-    # -- driving -----------------------------------------------------------
     def press(self, key, settle=1.2, mods=0):
         if mods:
             Atspi.generate_keyboard_event(mods, None, Atspi.KeySynthType.LOCKMODIFIERS)
@@ -287,34 +247,16 @@ class Reader:
         self.press("Enter", settle=6.0)
 
     def tab_to(self, pattern, limit=80):
-        """Tab until the focused accessible answers to `pattern`.
-
-        Counting presses would be shorter and wrong: the stop list is the
-        document's, it changes with the schema, and a walk that miscounts by one
-        presses Enter on a neighbour. The settle is what makes the reading true
-        — a focus event that lands after the check has the walk overshoot.
-        """
         rx = re.compile(pattern, re.I)
         for _ in range(limit):
             self.press("Tab", settle=0.7)
             name, _role = self.focused()
             if name and rx.search(name):
                 return True
-        # A miss must be readable in the report, not just in the return value no
-        # caller checks: every press after it lands somewhere else, and a walk
-        # that typed into the wrong field still produces a transcript that looks
-        # like a walk. This is the line that says otherwise.
         self.mark(f"✖ never reached {pattern!r} in {limit} stops — what follows walks blind")
         return False
 
-    # -- reporting ---------------------------------------------------------
     def transcript(self):
-        """Every line Orca spoke, filed under the step it followed.
-
-        Attribution is by timestamp rather than by draining a buffer after each
-        press: an announcement that arrives late — the whole point of a live
-        region — must land in the report, not in the gap between two reads.
-        """
         said = []
         for line in LOG.read_text("utf-8", "replace").splitlines():
             m = SPEECH.match(line.strip())
@@ -329,7 +271,6 @@ class Reader:
 
 
 def scenarios(r):
-    """The journey a reader takes, act by act. Each starts from a fresh load."""
 
     def landing():
         r.mark("Tab — first stop of the document")
@@ -366,9 +307,6 @@ def scenarios(r):
         r.press("Enter", settle=4.0)
         r.mark("Tab to the receiver URL")
         r.tab_to(r"Receiver URL", limit=60)
-        # The demo API has no receiver endpoint and answers 404. That is a real
-        # round trip, which is the whole of what this act listens for: the Send
-        # here has no Cancel to lend the keyboard to.
         r.mark("type a receiver the demo API will refuse")
         r.write("http://localhost:4173/demo-api/v3/hooks/in", settle=1.0)
         r.mark("Tab to Send event")
@@ -446,9 +384,6 @@ def main():
             if only and only not in title.lower():
                 continue
             r.mark(f"### {title}")
-            # Every act starts from a cold load, so a stop count is a stop
-            # count: a journey that keeps its state drifts a little further
-            # from the reader's actual position at every step.
             r.mark("load the page")
             r.open(URL)
             act()

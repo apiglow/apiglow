@@ -4,9 +4,6 @@ import { bakedUrls } from '../src/export/site-layout.js'
 import { setRouteSpecId } from '../src/router.js'
 import { normalizeScenario } from '../src/scenarios/model.js'
 
-// Representative model: two tagged groups, one untagged operation, a webhook,
-// a deprecated operation, and the `info` metadata that feeds the Optional
-// section — the snapshot pins the whole file structure down.
 const model = {
   sourceVersion: '3.1.0',
   info: {
@@ -50,10 +47,6 @@ const model = {
   ],
 }
 
-// Two declared scenarios (docs/scenario-handoff.md §3.2), one per link case:
-// the first is written in our envelope and has nothing published to point at
-// until the bake runs, the second is an Arazzo document the host already
-// serves at the address the config states.
 const scenario = (name, steps) => normalizeScenario({ name, steps }).scenario
 
 const scenarios = [
@@ -106,7 +99,6 @@ describe('llms.txt export', () => {
     expect(toLlmsText(model, options)).toMatchSnapshot()
   })
 
-  // docs-pages.md §7: the arrangement the docs author chose is information.
   it('gives a nav group its own section and sends external links to Optional', () => {
     const text = toLlmsText(model, options)
     expect(text).toContain('## Concepts\n\n- [Pagination]')
@@ -114,8 +106,6 @@ describe('llms.txt export', () => {
     expect(text.indexOf('## Optional')).toBeLessThan(text.indexOf('[Status page]'))
   })
 
-  // A map with the same heading printed twice reads as a duplicate, not as an
-  // order — so an ungrouped page and a group both called "Guides" share one.
   it('merges sections that would carry the same heading', () => {
     const outline = [
       { kind: 'page', slug: 'intro', title: 'Intro' },
@@ -127,9 +117,6 @@ describe('llms.txt export', () => {
     expect(text).toContain('- [P]')
   })
 
-  // docs-pages.md §2.7: the two zones bracket the reference here as they do in
-  // the nav, and the trailing ungrouped pages get their own heading — printing
-  // "Guides" a second time below the endpoints would read as a duplicate.
   it('prints the trailing docs zone below the endpoints', () => {
     const outline = [
       { kind: 'page', slug: 'intro', title: 'Intro' },
@@ -149,12 +136,9 @@ describe('llms.txt export', () => {
     expect(text.indexOf('## Webhooks')).toBeLessThan(text.indexOf('## Resources'))
     expect(text).toContain('## Resources\n\n- [Support]')
     expect(text.indexOf('## Webhooks')).toBeLessThan(text.indexOf('## Legal'))
-    // A link is a pointer out, whichever zone declared it.
     expect(text.indexOf('## Optional')).toBeLessThan(text.indexOf('[Trust center]'))
   })
 
-  // §3.2: the position scenarios occupy in the nav, and the noun the reader
-  // here already knows.
   it('puts the workflows between the guides and the endpoints', () => {
     const text = toLlmsText(model, options)
     expect(text.indexOf('## Guides')).toBeLessThan(text.indexOf('## Workflows'))
@@ -163,15 +147,11 @@ describe('llms.txt export', () => {
   })
 
   it('counts the steps and what the reader has to provide for them', () => {
-    // `petId` is extracted by the first step, so it is not asked for.
     expect(toLlmsText(model, options)).toContain(
       '- [Create a pet](https://docs.example.com/api/index.html#/scenario/create-pet): 2 steps, 2 inputs\n',
     )
   })
 
-  // Without a bake there is no `.md` to fetch, so the entry links the hash
-  // route; the recipe survives that fallback only where the host already
-  // serves the file.
   it('links the recipe the host serves, and invents none for the others', () => {
     const text = toLlmsText(model, options)
     expect(text).toContain(
@@ -180,8 +160,6 @@ describe('llms.txt export', () => {
     expect(text).not.toContain('create-pet.arazzo')
   })
 
-  // Doctrine §2: the feature turned off leaves nothing to publish, and an
-  // empty section would claim this documentation has workflows it does not.
   it('has no Workflows section at all when no scenario is declared', () => {
     expect(toLlmsText(model, { ...options, scenarios: [] })).not.toContain('## Workflows')
   })
@@ -193,9 +171,6 @@ describe('llms.txt export', () => {
     )
   })
 
-  // docs/seo.md §4: baked, the destinations exist as files, and llmstxt.org
-  // asks that an agent be given Markdown it can fetch rather than a route it
-  // cannot follow. The multi-spec prefix travels either way.
   it('links the served mirrors when the install is baked', () => {
     setRouteSpecId('v2')
     const text = toLlmsText(model, {
@@ -206,8 +181,6 @@ describe('llms.txt export', () => {
     expect(text).toContain('(https://docs.example.com/api/s/v2/page/pagination.md)')
     expect(text).toContain('(https://docs.example.com/api/s/v2/scenario/create-pet.md)')
     expect(text).not.toContain('#/op/')
-    // The links out are the host's own and stay untouched: an external link,
-    // the recipe the host already serves, the published schema.
     expect(text).toContain('(https://status.example.com)')
     expect(text).toContain('(https://docs.example.com/workflows/search.arazzo.yaml)')
     expect(text).toContain('(https://api.example.com/openapi.json)')
@@ -254,17 +227,12 @@ describe('llms.txt export', () => {
     expect(out).toContain('(https://docs.example.com/api/index.html#/op/listPets)')
   })
 
-  // Orientation, not the contract: the reader learns credentials are needed
-  // and of what kind, and follows the Reference links for the rest.
   it('names the authentication schemes in one line', () => {
     expect(toLlmsText(model, options)).toContain(
       'Authentication: bearerAuth: http/bearer, apiKeyAuth: apiKey.',
     )
   })
 
-  // The one link that does not lead to what this file describes: an agent
-  // following it fetches the published document, not the overlaid one every
-  // line above was generated from.
   it('says the spec link is not what the rest of the file describes, when overlays apply', () => {
     const out = toLlmsText(model, { ...options, overlays: 2 })
     expect(out).toContain(
@@ -272,8 +240,6 @@ describe('llms.txt export', () => {
     )
   })
 
-  // The other direction: hiding leaves the file saying MORE than this index,
-  // and an agent that reads both has to know which way each gap runs.
   it('says the spec link declares what the index does not list, when operations are hidden', () => {
     const out = toLlmsText({ ...model, hiddenOperations: 3 }, options)
     expect(out).toContain(

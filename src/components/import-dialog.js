@@ -5,19 +5,6 @@ import { announce, modalDismiss, openModal } from './a11y.js'
 import { el, text } from './dom.js'
 import { METHOD_BADGE } from './method-colors.js'
 
-// "Import a request": paste a cURL command, or drop a Postman collection or a
-// HAR, and land in the try-it of the operation it designates.
-//
-// The dialog never sends and never stores: it hands the shell an operation id
-// and a pre-filled request. Everything it shows about what it could NOT do
-// (dropped cookies, an unmatched credential, an ignored flag) is shown before
-// the reader commits, because after the jump the panel looks like any other.
-
-// The look of a method carrying no semantic color, which `methodBadgeClass`
-// already settled for OPTIONS/HEAD/TRACE and for anything absent from the map.
-// Not `badge-neutral`: on a dark theme `neutral` is a surface token, so the
-// `-soft` and `-outline` recipes — which paint the token itself as ink — put it
-// against base-100 at ~1.4:1. `badge-ghost` inks with `base-content` instead.
 const NEUTRAL_BADGE = 'badge badge-ghost'
 
 class ImportDialog extends HTMLElement {
@@ -37,13 +24,10 @@ class ImportDialog extends HTMLElement {
     this.#model = model
   }
 
-  // Base URLs of the environments: a pasted command targets the host the reader
-  // actually calls, which the document's `servers` need not mention.
   set baseUrls(urls) {
     this.#baseUrls = (urls ?? []).filter(Boolean)
   }
 
-  // `({ opId, request, variables })` — the shell routes and pre-fills.
   onOpen = null
 
   open() {
@@ -64,9 +48,8 @@ class ImportDialog extends HTMLElement {
       el('div', 'modal-box max-w-2xl', dismiss, this.#body),
       backdrop,
     )
-    // Emptied on close, and rebuilt on open: a closed dialog leaves no file
-    // input and no pasted command behind. The next import starts clean, and
-    // nothing of it is reachable from the page in between.
+    // Also emptied here, though `open()` rebuilds it: a pasted command can hold credentials and
+    // must not stay in the page.
     this.#dialog.addEventListener('close', () => {
       clearTimeout(this.#timer)
       this.#body.replaceChildren()
@@ -113,8 +96,6 @@ class ImportDialog extends HTMLElement {
     )
   }
 
-  // Debounced: a HAR pasted into the textarea is re-parsed on every keystroke
-  // otherwise, and a browser's HAR is measured in megabytes.
   #scheduleAnalyze() {
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => this.#analyze(), 200)
@@ -167,8 +148,6 @@ class ImportDialog extends HTMLElement {
     return this.#matches?.candidates?.[this.#candidateIndex]?.warnings ?? this.#matches?.warnings
   }
 
-  // A collection or a HAR holds many requests: pick which one before picking
-  // which operation it is.
   #draftList(requests) {
     const select = el('select', 'select select-sm select-bordered w-full font-mono text-xs')
     select.setAttribute('aria-label', t('import.request'))
@@ -216,9 +195,6 @@ class ImportDialog extends HTMLElement {
 
   #candidateRow(candidate, index) {
     const method = String(candidate.op.method ?? '').toLowerCase()
-    // Stock size rather than `radio-xs`: candidate rows stack one line apart,
-    // which leaves a 16 px radio short of both the 24 px target and the 24 px
-    // clearance that would stand in for it (WCAG 2.5.8).
     const input = el('input', 'radio')
     input.type = 'radio'
     input.name = 'apidoc-import-candidate'
@@ -257,8 +233,6 @@ function warningList(warnings) {
   )
 }
 
-// Every code the parsers and the matcher emit has its own string; the code
-// itself is the fallback, so a new one never renders as nothing.
 function codeMessage(entry) {
   return t(`import.code.${entry.code}`, entry)
 }

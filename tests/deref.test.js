@@ -8,10 +8,6 @@ import petstore30 from './fixtures/petstore-3.0.json'
 import petstore31 from './fixtures/petstore-3.1.json'
 import polymorphism32 from './fixtures/polymorphism-3.2.json'
 
-// The fast pass exists as a boot-time shortcut over ref-parser, never as a
-// second opinion: on every document it accepts, its output must be
-// indistinguishable from the crawler's — object identity of shared targets
-// and circular references included. These comparisons are that contract.
 const FIXTURES = {
   'petstore-3.0': petstore30,
   'petstore-3.1': petstore31,
@@ -25,8 +21,6 @@ describe('dereferenceInternal equivalence with ref-parser', () => {
     it(`matches ref-parser on ${name}`, async () => {
       const fast = dereferenceInternal(structuredClone(doc))
       const reference = await $RefParser.dereference(structuredClone(doc))
-      // toEqual handles circular structures; it does not compare identity,
-      // which the dedicated cases below pin.
       expect(fast).toEqual(reference)
     })
   }
@@ -68,8 +62,6 @@ describe('dereferenceInternal equivalence with ref-parser', () => {
   })
 })
 
-// The three places the fast pass and the loader's ref-parser options both
-// depart from a plain dereference — and still agree with each other.
 describe('dereferenceInternal on payloads, siblings and broken references', () => {
   const crawl = (doc) =>
     $RefParser.dereference(doc, {
@@ -82,7 +74,6 @@ describe('dereferenceInternal on payloads, siblings and broken references', () =
       components: {
         schemas: {
           Ref: { type: 'object', example: { $ref: '#/components/schemas/Ref' } },
-          // A property NAMED example is a schema, not a payload.
           Holder: { properties: { example: { $ref: '#/components/schemas/Ref' } } },
         },
         examples: { Doc: { value: { $ref: '#/components/schemas/Ref' } } },
@@ -126,10 +117,6 @@ describe('dereferenceInternal bailouts', () => {
     bails({ x: { $ref: 'other.json#/Pet' } })
   })
 
-  // A pointer routed through another `$ref` depends on walk order: met after
-  // the ref it crosses was substituted, it resolves to what ref-parser would
-  // give; met before, the raw ref node blocks the path and the pass declines.
-  // Both outcomes end at the canonical result — these two pin the fork.
   it('declines a pointer routed through a not-yet-substituted $ref', () => {
     bails({
       x: { $ref: '#/components/schemas/A/type' },

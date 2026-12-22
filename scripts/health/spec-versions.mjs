@@ -1,15 +1,5 @@
-// Registry-vs-code half of the spec drift check: every version
-// constant the code carries must match the `Implemented` column of
-// docs/registry/specs-registry.md. The online half of the check — what is *published* —
-// is not scriptable and stays a fetch during the run.
-//
-// Deliberately absent from the `npm run health` aggregate, which measures
-// code health only.
 import { headline, read, section } from './lib.mjs'
 
-// One entry per registry row whose implemented version exists as a constant
-// in src/. Formats with no versioned constant (cURL, llms.txt, MCP envelope,
-// JSON Schema dialect inside the model) have nothing mechanical to compare.
 const CHECKS = [
   {
     format: 'OpenAPI',

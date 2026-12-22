@@ -5,13 +5,8 @@ import { unboundedInput } from '../src/audit/rules/unbounded-input.js'
 import { dereferenceInternal } from '../src/openapi/deref.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The `security` rules of docs/audit.md §4.8 that read the data an operation
-// takes and returns: a secret handed back, an input with no size limit.
-
 const run = (rule, document) => runRule(rule, auditContext(document))
 
-// Fixtures with `$ref`s: the rule sees the source as written and its
-// dereferenced twin, as the loader hands them over.
 const runRefs = (rule, source) =>
   runRule(
     rule,
@@ -42,7 +37,6 @@ describe('sensitive-field-exposure', () => {
       }),
     )
     expect(result.findings).toEqual([])
-    // `pin` passes as a whole; the member under it is never in a response.
     expect(result.checks).toBe(2)
   })
 
@@ -115,7 +109,6 @@ describe('sensitive-field-exposure', () => {
               properties: {
                 name: { type: 'string' },
                 password: { ...password },
-                // The format comes with the member: judged here, once.
                 recovery: { allOf: [ref('Secret')] },
               },
             },
@@ -202,7 +195,6 @@ describe('sensitive-field-exposure', () => {
 
 const withParams = (...parameters) => ({ get: { parameters, responses: okResponse } })
 const query = (name, schema) => ({ name, in: 'query', schema })
-// The same values as a body's properties: where the rule looks.
 const fields = (...entries) =>
   postJson({
     type: 'object',

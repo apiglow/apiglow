@@ -5,25 +5,13 @@ import { CHECK_MARK_SVG, CHEVRON_SVG_SM, LAYERS_SVG } from './icons.js'
 import { ENV_AURA, ENV_GRADIENT, ENV_SWATCH } from '../env/colors.js'
 import { envLabel } from '../env/store.js'
 
-// Colored identification dot for an environment (color or rainbow aura).
 function colorDot(color, extra = 'size-2.5') {
   return el('span', `${extra} shrink-0 rounded-full ${ENV_SWATCH[color] ?? 'bg-base-content/25'}`)
 }
 
-// Header environment selector (docs/architecture.md §5.3): always visible,
-// persistent via the store. Dropdown list rather than a <select> — each
-// entry shows its color, its name, its base URL and the absence of credentials.
-// Management (onManage, delegated to the shell to stay decoupled from the modal)
-// is the last item of the list; if absent — environments locked in
-// config — the item isn't rendered.
 class EnvSwitcher extends HTMLElement {
   #store = null
-  // Conventional auth variables expected by the scheme, set by the
-  // shell: without them, no flagging of missing credentials.
   #authVariables = []
-  // Resolvable variables (src/env/variables.js): a credential the host
-  // provides counts as present here too, otherwise every environment would
-  // wear a "no credentials" warning the send disproves.
   #variables = null
   #close = () => {}
   onManage = null
@@ -33,8 +21,6 @@ class EnvSwitcher extends HTMLElement {
     if (this.isConnected) this.#render()
   }
 
-  // Also the re-render signal, for both origins: an environment edited and a
-  // host fill arriving change the same badges.
   set variables(variables) {
     this.#variables = variables
     variables.addEventListener('change', () => {
@@ -53,9 +39,6 @@ class EnvSwitcher extends HTMLElement {
     this.#render()
   }
 
-  // An environment with none of the expected auth variables filled in
-  // starts without credentials: flagged at selection, it's the guard rail against
-  // "I sent to prod with an empty env".
   #missingAuth(env) {
     if (!this.#authVariables.length) return false
     return !this.#authVariables.some((name) => this.#variables.sourceOf(name, env) !== null)
@@ -67,25 +50,14 @@ class EnvSwitcher extends HTMLElement {
     const selected = this.#store.selected()
 
     const labelText = selected ? envLabel(selected) : t('env.none')
-    // The name goes below sm and the colour carries the environment alone —
-    // which is what it is for, and what the button was already built around
-    // ("red = prod", read without opening the list). Below 640 px the bar has
-    // no 150 px to give a word that a dot already says, and the name stays in
-    // the accessible name and the tooltip either way.
     const label = el('span', 'max-sm:hidden truncate max-w-28 font-normal', text(labelText))
     label.dataset.envName = ''
     const chevron = icon(CHEVRON_SVG_SM, 'shrink-0')
     const summary = el(
       'summary',
-      // The env color gradient is carried by the button itself:
-      // a permanent visual marker ("red = prod") without opening the list.
       `btn btn-sm gap-2 ${ENV_GRADIENT[selected?.color] ?? ''}`,
       colorDot(selected?.color),
       label,
-      // The base URL only appears from lg onward, one step after the name
-      // itself: the acting zone shares the bar with a brand and a search
-      // field, and none of the three glyphs beside this button can shrink to
-      // pay for a second line of text (architecture.md §5.16).
       selected?.baseUrl
         ? el(
             'span',
@@ -95,11 +67,7 @@ class EnvSwitcher extends HTMLElement {
         : null,
       chevron,
     )
-    // The selection belongs in the accessible name, not only in the visible
-    // label: below sm the label is gone and the colour that replaces it says
-    // nothing to a screen reader.
     summary.setAttribute('aria-label', `${t('env.select')} — ${labelText}`)
-    // Everything is truncated: hover remains the only way to read a long value.
     summary.title =
       selected?.baseUrl && selected.baseUrl !== labelText
         ? `${labelText} — ${selected.baseUrl}`
@@ -135,17 +103,10 @@ class EnvSwitcher extends HTMLElement {
       )
     }
 
-    // Aligned left as long as the toolbar is on its own line (below
-    // md: the selector opens it, a list aligned right would run off
-    // the screen), right beyond that.
     const dropdown = detailsDropdown('dropdown-start md:dropdown-end', summary, menu)
     this.#close = dropdown.close
-    // The daisyUI aura wraps its single child: the wrapper always exists,
-    // only its classes change. The closed <details> has the size of its
-    // summary (the list is absolutely positioned) — the aura hugs the button.
-    // `relative z-20` on this wrapper: the aura creates a stacking context that
-    // encloses the list's z-50, which would otherwise pass UNDER the page's
-    // content. Deliberately under the mobile overlay (z-30) and the drawer (z-40).
+    // The aura's stacking context traps the list's z-50: z-20 lifts it above the page, under the
+    // mobile overlay (z-30).
     this.replaceChildren(
       el('div', `relative z-20 ${ENV_AURA[selected?.color] ?? ''}`, dropdown.details),
     )
@@ -158,10 +119,8 @@ class EnvSwitcher extends HTMLElement {
   }
 
   #envItem(env, isSelected) {
-    // `w-full` (here and on the <li>) is not decorative: the daisyUI menu is a
-    // `column wrap` flex, whose row width follows the widest
-    // content. Without a defined width, an unbreakable base URL stretches the item well
-    // past the bottom of the menu — both text AND highlight overflow.
+    // daisyUI menus are `column wrap`: without `w-full`, here and on the `<li>`, a long base URL
+    // overflows the menu.
     const item = el('button', 'w-full min-w-0 flex items-start gap-2 py-2')
     item.type = 'button'
     item.dataset.envOption = env.id
@@ -172,8 +131,6 @@ class EnvSwitcher extends HTMLElement {
       this.#store.select(env.id)
     })
 
-    // An environment without a name is read by its base URL (same fallback as the
-    // trigger): the URL line is then redundant and disappears.
     const name = envLabel(env)
     const nameLabel = el('span', 'truncate font-medium', text(name))
     nameLabel.title = name

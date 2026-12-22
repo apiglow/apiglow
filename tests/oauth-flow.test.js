@@ -7,9 +7,6 @@ import {
   resumeAuthorizationLogin,
 } from '../src/openapi/oauth-flow.js'
 
-// oauth-flow.js is the effectful half of the OAuth support: it reads
-// sessionStorage, the page URL and fetch on call, so doubles on globalThis are
-// enough to test it in the node environment the rest of the core uses.
 const PENDING_KEY = 'apidoc.oauth.pending'
 
 function fakeSessionStorage() {
@@ -90,11 +87,8 @@ describe('beginAuthorizationLogin', () => {
     expect(pending.clientId).toBe('client-1')
     expect(pending.schemeName).toBe('petstoreAuth')
     expect(pending.envId).toBe('env-1')
-    // The host page's own query survives; the hash does not (it is restored
-    // from the pending entry once the flow returns).
     expect(pending.redirectUri).toBe('https://docs.example/api/?tenant=acme')
     expect(pending.returnHash).toBe('#/s/payments/op/listPets')
-    // Multi-spec: the boot handling the return must land on the spec that started it.
     expect(pending.specId).toBe('payments')
 
     const url = new URL(assigned.at(-1))
@@ -169,9 +163,7 @@ describe('resumeAuthorizationLogin', () => {
       returnHash: '#/op/getPets',
       token: 'tok-123',
     })
-    // Consumed in all cases: a reload must not replay the exchange.
     expect(storage.getItem(PENDING_KEY)).toBeNull()
-    // Only the OAuth parameters are stripped — the host page's survive.
     expect(replaced.at(-1)).toBe('/api/?tenant=acme#/op/getPets')
 
     const [url, init] = fetchMock.mock.calls[0]
@@ -261,8 +253,6 @@ describe('fetchClientCredentialsToken', () => {
     ).rejects.toMatchObject({ code: 'token', detail: 'invalid_response' })
   })
 
-  // An https page cannot reach an http token endpoint at all: the error says
-  // so instead of sending the reader after CORS.
   it('names a token request the browser blocked as mixed content', async () => {
     vi.stubGlobal('location', { protocol: 'https:', href: 'https://docs.example/api/' })
     vi.stubGlobal('fetch', async () => {

@@ -8,24 +8,12 @@ import { el, text } from './dom.js'
 import { EXTERNAL_SVG_SM, SHIELD_SVG } from './icons.js'
 import { searchShortcutLabel } from './search-palette.js'
 
-// "About", opened from the footer: what this tool is, under which license it
-// ships, and what open-source work it carries. A CDN install has no README and
-// no LICENSE file next to it — this dialog is the only place those notices
-// reach the people actually running the code, so it is a distribution
-// obligation before it is a UI feature.
-//
-// Everything here describes the TOOL, never the documented API: the host's
-// branding stops at the header (rule 10).
-
 function externalLink(label, url) {
   const icon = el('span', 'inline-flex text-subtle')
   icon.innerHTML = EXTERNAL_SVG_SM
   icon.setAttribute('aria-hidden', 'true')
   const link = el('a', 'btn btn-xs btn-ghost gap-1.5', text(label), icon)
   link.href = url
-  // New tab: the docs are a single-page app, and a click on "Report a bug"
-  // that unloads a filled-in try-it panel loses work the reader never
-  // agreed to lose.
   link.target = '_blank'
   link.rel = 'noopener noreferrer'
   return link
@@ -45,9 +33,6 @@ class AboutDialog extends HTMLElement {
   #body = null
   #build = {}
 
-  // Build-time identity injected by Vite from package.json (see vite.config.js)
-  // and forwarded by the shell: `{ name, version, homepage, bugs }`. Not host
-  // config — the host cannot rename or re-badge the tool crediting itself.
   set build(info) {
     this.#build = info ?? {}
   }
@@ -105,20 +90,12 @@ class AboutDialog extends HTMLElement {
     )
   }
 
-  // License and supported specs read as facts about the product, so they are a
-  // definition list rather than prose: this is the part people come to copy
-  // into a compliance ticket.
   #facts() {
     const openapi = SUPPORTED_OPENAPI_VERSIONS.map((v) => `${v}.x`).join(' · ')
-    // Swagger 2.0 sits on the same line as the OpenAPI versions: from the
-    // reader's side it is one promise ("this reads my document"), and how it is
-    // kept — normalization or conversion — is our business, not theirs.
     const swagger = SUPPORTED_SWAGGER_VERSIONS.map((v) => `Swagger ${v}`).join(' · ')
     const rows = [
       [t('about.license'), `${PROJECT_LICENSE.spdx} — ${PROJECT_LICENSE.copyright}`],
       [t('about.supports'), `OpenAPI ${openapi} · ${swagger} · Overlay ${OVERLAY_VERSION}`],
-      // Imports and exports are two separate promises: the formats a reader can
-      // bring in are not the ones they can take away.
       [t('about.imports'), t('about.imports.list', { version: ARAZZO_VERSION })],
       [t('about.exports'), t('about.exports.list', { version: ARAZZO_VERSION })],
     ]
@@ -128,9 +105,6 @@ class AboutDialog extends HTMLElement {
     return list
   }
 
-  // Stated in the About rather than buried in the docs: this tool sends the
-  // reader's tokens to the API under test, and "where does that go" deserves an
-  // answer the reader can find without trusting a marketing page.
   #privacy() {
     const icon = el('span', 'text-success')
     icon.innerHTML = SHIELD_SVG
@@ -177,10 +151,6 @@ class AboutDialog extends HTMLElement {
           link,
           el('span', 'text-subtle', text(` — ${t(`about.credit.${credit.id}`)}`)),
         ),
-        // `ms-auto` and not `justify-between` alone: on a narrow dialog the
-        // longer names push this to a line of its own, where `justify-between`
-        // has nothing to space it against and drops it back to the left — the
-        // column of versions came out ragged, half right, half left.
         el(
           'span',
           'font-mono text-subtle shrink-0 ms-auto',

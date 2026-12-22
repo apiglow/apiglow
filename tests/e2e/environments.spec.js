@@ -1,5 +1,3 @@
-// Environments: CRUD UI, sensitive variables, auth suggestions, seed
-// from servers, localStorage persistence (docs/architecture.md §5.3/§5.4).
 import { test, expect } from '@playwright/test'
 import {
   activeEnvName,
@@ -49,7 +47,6 @@ test('create an environment from the UI, use its base URL and variables in a rea
   const valueInput = page.locator('env-manager label.input input').last()
   await valueInput.fill('world')
   await valueInput.blur()
-  // the global bearer auth must also be satisfied in this new env
   await page.locator('env-manager').getByRole('button', { name: '+ auth.bearerAuth' }).click()
   const tokenInput = page.locator('env-manager label.input input').last()
   await tokenInput.fill('staging-token')
@@ -94,12 +91,10 @@ test('sensitive variables are masked, with an eye toggle and a plain-storage dis
   await expect(page.locator('env-manager [data-env-editor] [role="note"]')).toContainText(
     'unencrypted',
   )
-  // env "e2e": secret and auth.bearerAuth are sensitive → password fields
   const masked = page.locator('env-manager input[type="password"]')
   await expect(masked).toHaveCount(2)
   await page.locator('env-manager button[title="Show / hide value"]').first().click()
   await expect(page.locator('env-manager input[type="password"]')).toHaveCount(1)
-  // order of the e2e env variables: token, secret, auth.bearerAuth
   const revealed = page.locator('env-manager label.input input').nth(1)
   await expect(revealed).toHaveAttribute('type', 'text')
   await expect(revealed).toHaveValue('sh-456-secret')
@@ -111,21 +106,18 @@ test('schema auth schemes suggest their variables; created via one click as sens
   const calls = await mockApi(page)
   await gotoApp(page)
   await openEnvManager(page)
-  // auth.bearerAuth already exists in the e2e env → only auth.apiKeyAuth is suggested
   await expect(page.locator('env-manager').getByText('Suggested by the schema:')).toBeVisible()
   const suggestion = page.locator('env-manager').getByRole('button', { name: '+ auth.apiKeyAuth' })
   await suggestion.click()
   await expect(page.locator('env-manager input[placeholder="name"]').last()).toHaveValue(
     'auth.apiKeyAuth',
   )
-  // created sensitive by default → password field
   const value = page.locator('env-manager label.input input').last()
   await expect(value).toHaveAttribute('type', 'password')
   await value.fill('key-789')
   await value.blur()
   await closeEnvManager(page)
 
-  // the apiKey operation automatically injects the header named by the schema
   await gotoApp(page, '#/op/listOrders')
   await openTryItIfMobile(page)
   await expect(tryIt(page)).toContainText('API key')
@@ -148,8 +140,6 @@ test('an environment can be seeded from the schema servers (explicit button, not
   ).toHaveValue('https://api.e2e.test/v1')
 })
 
-// A server URL is a template: seeded, its variables become the environment's,
-// so changing `region` changes where requests go.
 test('a server seeded with variables keeps them as environment variables', async ({ page }) => {
   const calls = await mockApi(page)
   await gotoApp(page)
@@ -177,8 +167,6 @@ test('a server seeded with variables keeps them as environment variables', async
   expect(calls[0].url).toBe('https://api.e2e.test/v1/pets')
 })
 
-// What leaves the app — the MCP config, llms.txt, a copied page — is read
-// where nobody knows the environment's variables: they are filled in.
 test('an export carries the seeded URL with its variables filled in', async ({ page }) => {
   await gotoApp(page)
   await openEnvManager(page)
@@ -195,7 +183,6 @@ test('an export carries the seeded URL with its variables filled in', async ({ p
   await expect(card.locator('pre')).toContainText('"API_BASE_URL": "https://api.e2e.test/v1"')
   await expect(card.locator('pre')).not.toContainText('{{region}}')
 
-  // The page shows the template; the Markdown it hands out does not.
   await gotoApp(page, '#/op/listPets')
   await closeMobilePanels(page)
   await page.locator('main details.dropdown > summary', { hasText: 'Copy page' }).click()
@@ -213,8 +200,6 @@ test('duplicate and delete environments, delete asks for confirmation', async ({
   page.on('dialog', (d) => d.accept())
   await page.locator('env-manager').getByRole('button', { name: 'Delete' }).click()
   await expect(activeEnvName(page)).toHaveText('e2e')
-  // The dropdown list lives behind the manager modal: close it
-  // before opening it.
   await closeEnvManager(page)
   await openEnvSwitcher(page)
   await expect(envOptions(page)).toHaveCount(1)
@@ -229,16 +214,12 @@ test('picking a color in the manager paints a gradient on the switcher, persiste
 
   await openEnvManager(page)
   await page.locator('env-manager').getByRole('button', { name: 'Red' }).click()
-  // selected swatch = ring, and the header badge gets the gradient. The ring
-  // is on the painted dot, not on the button: the button is the 24 px target
-  // (§12), the dot inside it is the 16 px marker the ring belongs to.
   await expect(
     page.locator('env-manager').getByRole('button', { name: 'Red' }).locator('span'),
   ).toHaveClass(/ring-2/)
   await expect(switcher).toHaveClass(/bg-linear-to-r/)
   await expect(switcher).toHaveClass(/from-red-500\/40/)
 
-  // "no color" removes the gradient
   await page.locator('env-manager').getByRole('button', { name: 'No color' }).click()
   await expect(switcher).not.toHaveClass(/from-red-500\/40/)
 
@@ -267,21 +248,15 @@ test('a very long name or base URL stays inside the switcher dropdown', async ({
   await gotoApp(page)
   await openEnvSwitcher(page)
 
-  // The daisyUI menu is a flex `column wrap`: without a defined width on the
-  // items, an unbreakable URL widens the line and overflows text and
-  // highlight outside the menu background.
   const menuBox = await page.locator('env-switcher .dropdown-content').boundingBox()
   for (const option of await page.locator('env-switcher .dropdown-content li > *').all()) {
     const box = await option.boundingBox()
     expect(box.width).toBeLessThanOrEqual(menuBox.width)
     expect(box.x + box.width).toBeLessThanOrEqual(menuBox.x + menuBox.width + 1)
   }
-  // The trigger stays bounded (max-w caps), the header does not stretch.
   expect((await envTrigger(page).boundingBox()).width).toBeLessThanOrEqual(360)
 })
 
-// 3.2 gives a server a `name`: the document's own handle for it, so the
-// environment seeded from it is called that rather than by its URL.
 test('an environment seeded from a named 3.2 server takes its name', async ({ page }) => {
   await gotoFixture(page, '/tests/e2e/fixtures/app-32.html')
   await openEnvManager(page)

@@ -5,23 +5,6 @@ import { responsesWhere } from '../response-sites.js'
 import { carriesFile } from '../schema-walk.js'
 import { isObject } from '../value-check.js'
 
-// A success response whose payload shows no example: what the reader copies
-// into their own client. The app renders a generated sample when there is
-// none, so this is `info`: the page is never empty, it is just filled with
-// "string" and 0 — which is also why a placeholder example
-// (`isPlaceholderExample`, Swagger's generated `{ "id": 0, "name": "string" }`)
-// does not count as one.
-//
-// Success responses only (`2xx`, `2XX`): an error body's shape is the schema's
-// and `error-machine-readable`'s business. One check per distinct payload, not
-// per use: a response shared through `components.responses` once, at the
-// component, and a payload whose schema is a `components.schemas` entry once,
-// at that schema — an example written there serves every response returning
-// it; it passes only when every response returning it shows an example. One
-// check per response, not per media type: the same payload declared as JSON
-// and as XML is one example to write. A file (a PDF, an export) has no example
-// to write, and a response with no schema no payload to exemplify. Tool
-// operations only: a webhook's or a callback's response is the integrator's.
 const SUCCESS = /^2(\d\d|XX)$/
 
 export const responseExample = {

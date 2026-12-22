@@ -3,20 +3,10 @@ import { bodyKind, isFieldsKind, mediaEssence } from '../openapi/body-kind.js'
 import { readQueryValues } from '../openapi/params.js'
 import { isTransportHeader } from './draft.js'
 
-// From a draft (§4.6) to an operation of the loaded model, and to the try-it
-// state that pre-fills it. This is the only module in `src/import/` that knows
-// the model exists: the parsers stay format work, the matching stays model work.
-//
-// Nothing here guesses silently. A draft that fits several operations comes back
-// with all of them and lets the reader choose; a value that cannot be placed
-// comes back as a warning rather than being dropped.
-
 export function matchOperation(model, draft, { baseUrls = [] } = {}) {
   const target = splitUrl(draft?.url)
   if (!target) return { candidates: [], warnings: [{ code: 'import-url-invalid' }] }
   const method = String(draft.method ?? 'GET').toUpperCase()
-  // The same path read with and without each server prefix: a pasted command
-  // carries the full URL, a copied snippet often carries only the route.
   const paths = candidatePaths(target.pathname, model, baseUrls)
 
   const candidates = []
@@ -26,9 +16,6 @@ export function matchOperation(model, draft, { baseUrls = [] } = {}) {
     for (const { pathname, stripped } of paths) {
       const aligned = alignPath(op.path, pathname)
       if (!aligned) continue
-      // A literal segment matching is evidence; a parameter segment matching is
-      // not — it matches anything. Stripping a declared server prefix is worth
-      // less than one literal, but it does separate two otherwise equal fits.
       const score = aligned.literals * 2 + (stripped ? 1 : 0)
       if (!best || score > best.score) best = { score, values: aligned.values }
     }
@@ -46,17 +33,11 @@ export function matchOperation(model, draft, { baseUrls = [] } = {}) {
   }
 }
 
-// True when the top two candidates fit equally well: the caller must ask rather
-// than pick. Exported because the dialog says so out loud.
 export function isAmbiguous(candidates) {
   return candidates.length > 1 && candidates[0].score === candidates[1].score
 }
 
-// --- URL ------------------------------------------------------------------
-
 function splitUrl(raw) {
-  // A leading `{{base}}` is what Postman and our own share links write where a
-  // server URL goes: it is not part of the route, and it is not a URL either.
   const cleaned = String(raw ?? '')
     .trim()
     .replace(/^\{\{[\w.-]+\}\}/, '')
@@ -127,8 +108,6 @@ function alignPath(template, pathname) {
   return { values, literals }
 }
 
-// --- try-it state ---------------------------------------------------------
-
 function buildRequest(model, op, draft, pathValues, searchParams) {
   const warnings = [...(draft.warnings ?? [])]
   const query = readQueryValues(searchParams, op)
@@ -145,10 +124,6 @@ function buildRequest(model, op, draft, pathValues, searchParams) {
   const contents = op.requestBody?.contents ?? []
   const declared = findHeaderIndex(headers, 'content-type')
   const mediaTypeIndex = pickMediaType(contents, declared >= 0 ? headers[declared].value : null)
-  // The media type drives the editor on both sides (rule 20), so a header that
-  // merely repeats what the picked entry already says is noise in the header
-  // table. One that says something else stays: it is an override the reader
-  // asked for.
   if (declared >= 0 && mediaTypeIndex !== null) headers.splice(declared, 1)
 
   const credentials = extractCredentials(model, op, draft, headers, query, warnings)
@@ -165,8 +140,6 @@ function buildRequest(model, op, draft, pathValues, searchParams) {
       ...body,
       ...(credentials.schemeName ? { authSchemeName: credentials.schemeName } : {}),
     },
-    // Run-scope overlay, not stored variables: an imported secret lives as long
-    // as the tab does (see the session notes in docs/openapi-coverage.md).
     variables: credentials.variables,
     warnings,
   }
@@ -176,25 +149,17 @@ function findHeaderIndex(headers, name) {
   return headers.findIndex((h) => h.name.toLowerCase() === name)
 }
 
-// Which declared media type the imported Content-Type designates. `null` = the
-// document declares none that fits (or declares no body at all).
 function pickMediaType(contents, contentType) {
   if (!contents.length) return null
   if (!contentType) return null
   const essence = mediaEssence(contentType)
   const exact = contents.findIndex((c) => mediaEssence(c.mediaType) === essence)
   if (exact >= 0) return exact
-  // `application/vnd.acme+json` against a document declaring `application/json`:
-  // the family is what the editor needs, not the vendor tree.
   const family = essence.split('/')[0]
   const loose = contents.findIndex((c) => mediaEssence(c.mediaType).split('/')[0] === family)
   return loose >= 0 ? loose : null
 }
 
-// The body goes where the OPERATION says it goes, never where the source said:
-// a urlencoded body imported as text would land in a textarea the panel does not
-// show, and the reader would see an empty form (rule 20 — the editor's shape is
-// the media type's business).
 function placeBody(content, draft, warnings) {
   if (!content) {
     if (draft.body || draft.fields) warnings.push({ code: 'import-body-undeclared' })
@@ -202,15 +167,11 @@ function placeBody(content, draft, warnings) {
   }
   const kind = bodyKind(content)
   if (kind === 'binary') {
-    // The operation wants bytes and no import format carries them: the file gets
-    // picked again in the panel, which is where a File can exist at all.
     warnings.push({ code: 'import-body-file' })
     return { body: null, formFields: null }
   }
   if (isFieldsKind(kind)) {
     if (draft.fields) return { body: null, formFields: draft.fields }
-    // A urlencoded body arrives as text (`-d 'a=1&b=2'`): it IS the field list,
-    // written the way the wire writes it.
     if (draft.body != null) {
       const params = new URLSearchParams(draft.body)
       return {
@@ -221,19 +182,12 @@ function placeBody(content, draft, warnings) {
     return { body: null, formFields: null }
   }
   if (draft.fields) {
-    // The reverse mismatch: a field list for an operation whose body is text.
     warnings.push({ code: 'import-fields-undeclared' })
     return { body: null, formFields: null }
   }
   return { body: draft.body, formFields: null }
 }
 
-// --- credentials ----------------------------------------------------------
-
-// An imported credential is matched against the operation's own security
-// schemes and becomes the conventional `auth.X` variable — the same one the
-// try-it cartouche fills. Unmatched, it stays a header: the reader asked for it
-// explicitly, and inventing a scheme for it would be worse than showing it.
 function extractCredentials(model, op, draft, headers, query, warnings) {
   const { schemes } = applicableSchemes(model, op)
   const variables = {}
@@ -245,8 +199,6 @@ function extractCredentials(model, op, draft, headers, query, warnings) {
     }
   }
 
-  // apiKey, in a header or in the query: recognizable by the parameter name the
-  // document itself declared.
   for (const scheme of schemes) {
     if (scheme.type !== 'apiKey' || !scheme.paramName) continue
     if (scheme.in === 'query') {
@@ -283,9 +235,6 @@ function extractCredentials(model, op, draft, headers, query, warnings) {
       [`auth.${scheme.name}.username`]: carried.username,
       [`auth.${scheme.name}.password`]: carried.password,
     })
-    // The username is not the secret half, and the credentials card shows it in
-    // clear text — a run variable saying otherwise would mask what the card
-    // displays.
     variables[`auth.${scheme.name}.username`].sensitive = false
   } else if (carried.scheme === 'apikey') {
     take(scheme, { [`auth.${scheme.name}`]: carried.value })
@@ -305,8 +254,6 @@ function fromAuth(auth) {
   return null
 }
 
-// `Basic dXNlcjpwYXNz`, `Bearer eyJ…`, or an exotic `Token abc` an http scheme
-// may legitimately name.
 function fromAuthorization(raw) {
   const value = String(raw ?? '').trim()
   if (!value) return null
@@ -346,8 +293,6 @@ function pickScheme(schemes, carried) {
       ) ?? null
     )
   }
-  // `Bearer` is what an oauth2 or openIdConnect scheme injects too, so the http
-  // scheme is only preferred, never required.
   return (
     schemes.find(
       (s) => s.type === 'http' && (s.scheme ?? 'bearer').toLowerCase() === carried.prefix,

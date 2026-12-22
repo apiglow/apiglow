@@ -1,15 +1,6 @@
 import { pointer } from '../pointer.js'
 import { compilePattern } from '../schema-keywords.js'
 
-// A `pattern` — or a `patternProperties` key — that is no regular expression:
-// an unclosed group, a dangling quantifier, an unbalanced bracket. JSON Schema
-// asks for an ECMA-262 regular expression; a validator compiling it fails,
-// often on the whole schema rather than on the one field, and a code generator
-// copies it into a validation annotation that throws at runtime. This
-// documentation only shows it as written, so nothing here reveals it is broken.
-//
-// Invalid both with and without the `u` flag: a pattern either reading accepts
-// is left alone. One check per broken pattern, none otherwise.
 export const patternValid = {
   id: 'pattern-valid',
   category: 'correctness',

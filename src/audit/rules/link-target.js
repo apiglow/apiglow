@@ -1,21 +1,8 @@
 import { operationKey, pathItemOperations, pointerTarget, webhookKey } from '../../openapi/model.js'
 import { pointer } from '../pointer.js'
 
-// A response `link` whose target names no operation of this document. Unlike a
-// discriminator mapping, there is nothing legitimate to mistake this for: an
-// `operationId` is a document-local identifier, and an `operationRef` starting
-// with `#/` promises a pointer into this very file. Hence `warning` — a broken
-// link is a chain the API advertises and cannot honour.
-//
-// An `operationRef` into another document is skipped rather than flagged: a
-// real usage this app cannot follow (it loads one document at a time), exactly
-// like an external discriminator target. So is a link declaring neither field,
-// which is an invalid Link Object — a schema validator's job, not the audit's.
-//
-// Resolution mirrors `resolveLinkTargets` in `src/openapi/model.js`, pointer
-// decoding included, minus the hide filter: a hidden operation is still
-// declared, so a link at it is correct even though the doc shows no
-// destination to click.
+// Must resolve targets like `resolveLinkTargets` (src/openapi/model.js), except that a hidden
+// operation is a valid target here.
 
 export const linkTarget = {
   id: 'link-target',

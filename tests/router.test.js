@@ -91,7 +91,6 @@ describe('routing hash', () => {
       req: 'abc-123_x',
       data: null,
     })
-    // ?req= empty or absent = no payload.
     expect(parseHash('#/op/listPets?req=').req).toBeNull()
     expect(parseHash('#/op/listPets?other=1').req).toBeNull()
   })
@@ -143,7 +142,6 @@ describe('routing hash multi-spec (#/s/{specId}/…)', () => {
       req: null,
       data: null,
     })
-    // Spec home: segment alone, with or without trailing slash.
     expect(parseHash('#/s/payments/')).toEqual({
       specId: 'payments',
       type: null,
@@ -183,7 +181,6 @@ describe('routing hash multi-spec (#/s/{specId}/…)', () => {
       data: null,
     })
     expect(parseHash(scenarioHash('a-b-c'))).toMatchObject({ type: 'scenario', id: 'a-b-c' })
-    // A local scenario uuid goes through the same path as a config slug.
     const uuid = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
     expect(parseHash(scenarioHash(uuid))).toMatchObject({ type: 'scenario', id: uuid })
   })
@@ -201,14 +198,12 @@ describe('routing hash multi-spec (#/s/{specId}/…)', () => {
       type: 'scenario-import',
       data: 'abc-123_x',
     })
-    // Without a payload the route still exists: the view will say what's missing.
     expect(parseHash('#/scenario-import')).toMatchObject({ type: 'scenario-import', data: null })
     expect(parseHash('#/s/payments/scenario-import?d=abc')).toMatchObject({
       specId: 'payments',
       type: 'scenario-import',
       data: 'abc',
     })
-    // A scenario's payload is not confused with a request's payload.
     expect(parseHash('#/op/listPets?d=abc').data).toBeNull()
   })
 
@@ -224,7 +219,6 @@ describe('routing hash multi-spec (#/s/{specId}/…)', () => {
     expect(parseHash('#/audit/')).toMatchObject({ type: 'audit' })
     expect(parseHash(auditHash())).toMatchObject({ type: 'audit' })
     expect(parseHash('#/s/payments/audit')).toMatchObject({ specId: 'payments', type: 'audit' })
-    // Not a prefix match: only the route itself resolves.
     expect(parseHash('#/audits')).toMatchObject({ type: null })
   })
 
@@ -276,8 +270,6 @@ describe('routing hash multi-spec (#/s/{specId}/…)', () => {
 describe('setup link scrub (parseSetupLink)', () => {
   it('builds a link the scrub gives back whole', () => {
     expect(setupLinkHash('abc')).toBe('#/?setup=abc')
-    // The generator can only produce a fragment link: there is no builder that
-    // could put the payload in the real query string (decision 2).
     expect(setupLinkHash('abc').startsWith('#')).toBe(true)
     expect(parseSetupLink(setupLinkHash('abc'))).toEqual({
       payload: 'abc',
@@ -328,7 +320,6 @@ describe('setup link scrub (parseSetupLink)', () => {
       payload: 'abc',
       scrubbedHash: '#/scenario-import?d=zzz&x=1',
     })
-    // What survives the scrub still parses as the route it was.
     expect(parseHash(parseSetupLink('#/op/x?req=zzz&setup=abc').scrubbedHash)).toMatchObject({
       type: 'op',
       id: 'x',
@@ -342,15 +333,12 @@ describe('setup link scrub (parseSetupLink)', () => {
   })
 
   it('scrubs even a payload it cannot make sense of', () => {
-    // No payload to hand over, but the URL is cleaned all the same.
     expect(parseSetupLink('#/?setup=')).toEqual({ payload: null, scrubbedHash: '#/' })
     expect(parseSetupLink('#/?setup')).toEqual({ payload: null, scrubbedHash: '#/' })
-    // Malformed percent-encoding: passed on raw, for the decoder to refuse.
     expect(parseSetupLink('#/?setup=%E0%A4%A')).toEqual({
       payload: '%E0%A4%A',
       scrubbedHash: '#/',
     })
-    // A repeated parameter is stripped whole, and the first one wins.
     expect(parseSetupLink('#/?setup=abc&setup=def')).toEqual({
       payload: 'abc',
       scrubbedHash: '#/',

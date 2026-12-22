@@ -1,6 +1,3 @@
-// operationId is document-wide unique per the spec, and this app makes it a
-// route: two operations sharing one means one of the two deep links lands on
-// the other operation.
 export const duplicateOperationId = {
   id: 'duplicate-operation-id',
   category: 'correctness',
@@ -13,8 +10,6 @@ export const duplicateOperationId = {
     }
     for (const entry of ctx.operations) {
       const id = operationId(entry)
-      // An operation without operationId is not applicable here — its absence
-      // is the readiness rule `operation-id-present`, not a duplicate.
       if (!id) continue
       check(counts.get(id) === 1, {
         op: entry,

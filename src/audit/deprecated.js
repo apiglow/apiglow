@@ -1,14 +1,8 @@
-// The elements OpenAPI lets an author deprecate, in one walk; the replacement
-// rule checks the deprecated ones (docs/audit.md §4.3). Yields `{ node, target }`, `target` being what the
-// engine needs to locate a finding.
-
 import { pointer } from './pointer.js'
 
 export function* deprecableElements(ctx) {
   for (const entry of ctx.operations) yield { node: entry.op, target: { op: entry } }
 
-  // Identity dedup: a `$ref`'d parameter shared by ten operations is one
-  // deprecation, and it is fixed once.
   const seen = new Set()
   for (const entry of ctx.operations) {
     for (const { param, dataPath } of entry.parameters) {
@@ -18,14 +12,10 @@ export function* deprecableElements(ctx) {
     }
   }
 
-  // Schemas cover properties too: `ctx.schemas` visits every property subtree,
-  // each already reported at its definition site when it is a shared component.
   for (const { schema, dataPath, op, location } of ctx.schemas) {
     yield { node: schema, target: { op, location, dataPath } }
   }
 
-  // `deprecated` on a Security Scheme is 3.2; on an older document it is an
-  // unknown field, which is exactly the kind of thing an author wants told.
   for (const [name, scheme] of Object.entries(ctx.document.components?.securitySchemes ?? {})) {
     if (!scheme || typeof scheme !== 'object') continue
     yield {

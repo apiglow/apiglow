@@ -885,7 +885,9 @@ two events, wired by the shell (`src/app.js`):
 - `tryit-state` — the panel pushes `currentValues()` down on every refresh;
   the doc applies it in `#applyTryItValues()`.
 - `tryit-edit` — the doc pushes a change up; the panel applies it in
-  `applyDocEdit()`, re-renders, and the new state comes back down.
+  `applyDocEdit()`, re-renders, and the new state comes back down. A body edit
+  carries a key path from the body root and a typed value: `undefined` removes
+  the key, and an array travels whole, so a path never holds an index.
 
 A doc widget therefore never acts on its own state, even when it could:
 the round trip is what makes the two columns provably equal instead of
@@ -2029,7 +2031,8 @@ panel replaces the other, and when a resize crosses lg, which the off-canvas
 CSS handles by media query and `inert` cannot. What stays live is
 what has to answer while a panel is open: the scrim, the FAB, the modal
 dialogs, and the toast stack, whose `role="status"` would go silent inside an
-inert subtree.
+inert subtree. The panels are never moved into a `<dialog>`: that would
+reconnect the try-it and lose the request being written.
 
 The two triggers are in that backdrop, so the panels own the focus round trip
 rather than leaving it to the browser: opening the drawer moves focus onto the

@@ -1,9 +1,6 @@
 import { pointer } from '../pointer.js'
 import { isSubstantive } from '../text.js'
 
-// Docs readiness: the credentials cartouche shows the scheme's description to
-// explain what to paste and where to get it. Without one, the reader gets a
-// bare field labeled with the scheme's key.
 export const securitySchemeDescribed = {
   id: 'security-scheme-described',
   category: 'readiness',

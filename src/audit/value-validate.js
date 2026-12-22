@@ -1,57 +1,14 @@
-// A value against the schema it illustrates — an example, a default — for the
-// rules that must say "this value breaks that keyword" (`example-type-mismatch`,
-// `default-allowed`). Not a JSON Schema validator: the dependency rule
-// (docs/architecture.md §14.2) refuses one, and an audit cannot afford the false
-// `error` a half-validator claiming completeness would emit. So it is
-// three-valued: a keyword it reads either definitely fails, or the value is not
-// contradicted — a keyword it does not read (`not`, `if`/`then`/`else`,
-// `unevaluated*`, `dependent*`, a `$ref` the loader left unresolved, an invalid
-// `pattern`, a format outside the list below) gives no verdict, never a
-// failure.
-//
-// Read: `type` (3.0's `nullable` adding `null` in every version: from 3.1 the
-// spelling is `version-legacy`'s, and the author's intent is plain), `enum`,
-// `const`, string lengths in code points, `pattern` (ECMA-262 with `u`), both
-// spellings of the numeric bounds, `multipleOf`, array and object sizes,
-// `uniqueItems`, `required`, `properties`, `patternProperties`,
-// `additionalProperties`, `items`, `prefixItems`, `allOf` (every member),
-// `oneOf` / `anyOf` (failing only when every branch fails — the "exactly one"
-// of `oneOf` is not judged), and `format` for the RFC 3339 dates and times,
-// `uuid`, `ipv4`, `ipv6`, `email`, `uri`, `int32`, `int64`. A format failure is
-// a `warning`: JSON Schema 2020-12 §7.2.1 makes format assertion "MUST be
-// disabled by default", so a validator lets it through while a reader or a
-// generated client trips on it. Every other failure is an `error`.
-//
-// `required` knows the direction of the value: a `readOnly` property is not
-// required in a request, a `writeOnly` one not in a response, and a value with
-// no direction (a component's own example) owes neither. The flag counts
-// wherever the property is declared among the schemas applied to the same
-// value through `allOf`: `required` beside an `allOf` names what a member
-// declares.
-//
-// A `null` where `nullable: true` stands gets no verdict: whether the rest of
-// the schema then rejects it is `nullable-enum-null`'s and, without a `type`,
-// `constraint-type-mismatch`'s.
-
 import { compilePattern, declaredTypes } from './schema-keywords.js'
 import { isAbsoluteUri, isEmail } from './uri.js'
 import { deepEqual, isObject, numericBounds, valueIsType } from './value-check.js'
 
-// Nesting of value and schema together. A real example is a few levels deep;
-// the cap bounds a composition that refers to itself.
 const MAX_DEPTH = 32
-// Schema nodes visited per value: a composition fanning out over shared
-// branches stays linear in the document, but no example may cost more.
 const BUDGET = 50_000
 
 const NONE = { checked: false, failure: null }
 const PASS = { checked: true, failure: null }
 const NO_EXEMPTION = new Set()
 
-// → { checked, failure } — `checked` false when no keyword gave a verdict (the
-// caller then counts no check), `failure` `{ keyword, at, severity }` with `at`
-// the JSONPath of the offending place (`$`, `$.tags[0].name`; for `required`,
-// the missing member).
 export function validateValue(value, schema, { side = null } = {}) {
   const state = { side, budget: BUDGET }
   const { checked, failure } = walk(value, schema, ROOT, 0, state, null, [], NO_EXEMPTION)
@@ -60,13 +17,6 @@ export function validateValue(value, schema, { side = null } = {}) {
   return { checked, failure: { keyword, at, severity } }
 }
 
-// The direction of a value, from where a rule found it (`{ op, dataPath }`),
-// read off the first segment under the operation: `responses` is the API's
-// answer, anything else (`requestBody`, `parameters`, a Path Item's parameters
-// above the operation) the client's request. A component's own value has no
-// direction, and neither has a webhook's or a callback's: the API sends their
-// request and the client answers it, so the `readOnly` / `writeOnly` contract
-// — written from the client's seat — names neither end.
 export function sideOf({ op, dataPath }) {
   if (!op || op.kind === 'webhook' || op.kind === 'callback') return null
   if (!dataPath.startsWith(`${op.pointer}/`)) return 'request'
@@ -74,8 +24,6 @@ export function sideOf({ op, dataPath }) {
   return segment === 'responses' ? 'response' : 'request'
 }
 
-// A place in the value: its JSONPath and how many members deep it sits — the
-// count `composition` compares, which the text of a quoted key would skew.
 const ROOT = { path: '$', level: 0 }
 
 function walk(value, schema, at, depth, state, via, stack, exempt) {
@@ -96,7 +44,6 @@ function walk(value, schema, at, depth, state, via, stack, exempt) {
 
 function typeStep(value, schema, at) {
   const types = declaredTypes(schema)
-  // No type, or one that is no JSON type: no verdict.
   if (!types?.length) return NONE
   return verdict(
     types.some((type) => valueIsType(value, type)),
@@ -175,7 +122,6 @@ function arrayStep(value, schema, at, depth, state) {
     absorb(result, verdict(twice < 0, 'uniqueItems', twice < 0 ? at : index(at, twice)))
   }
   const prefix = Array.isArray(schema.prefixItems) ? schema.prefixItems : []
-  // A draft-04 tuple `items: [...]` is no 3.x spelling: no verdict.
   const rest = Array.isArray(schema.items) ? undefined : schema.items
   for (const [position, item] of value.entries()) {
     if (result.failure?.severity === 'error') break
@@ -214,10 +160,8 @@ function objectStep(value, schema, at, depth, state, _stack, exempt) {
       else patternsKnown = false
     }
   }
-  // `additionalProperties` sees only its own siblings: beside an `allOf`, the
-  // properties a member declares are "additional" to it — `false` then rejects
-  // them and a schema judges them, a schema bug rather than the example's, and
-  // judged nowhere here.
+  // Beside a composition, the members' properties count as "additional": failing here would blame
+  // the value for a schema bug.
   const additional = hasComposition(schema) ? undefined : schema.additionalProperties
   const closed = additional === false
   for (const key of keys) {
@@ -260,9 +204,6 @@ function objectStep(value, schema, at, depth, state, _stack, exempt) {
   return result
 }
 
-// The schemas applied to the same value inherit the exemptions of the one
-// they are composed into: a branch's `required` may name a parent's
-// `readOnly` property.
 function composition(value, schema, at, depth, state, stack, exempt) {
   const result = { checked: false, failure: null }
   const inner = [...stack, schema]
@@ -280,14 +221,10 @@ function composition(value, schema, at, depth, state, stack, exempt) {
     )
     if (outcomes.every((outcome) => outcome.failure)) {
       const failures = outcomes.map((outcome) => outcome.failure)
-      // A branch broken on a format alone is one the value nearly matches: the
-      // whole is graded as that, and named after it.
       const severity = failures.some((failure) => failure.severity === 'warning')
         ? 'warning'
         : 'error'
       const candidates = failures.filter((failure) => failure.severity === severity)
-      // The branch the value got furthest into is the one it meant: its own
-      // failure says more than "no branch matches". A tie names the choice.
       const reach = Math.max(...candidates.map((failure) => failure.level))
       const furthest = candidates.filter((failure) => failure.level === reach)
       const reported =
@@ -302,9 +239,6 @@ function composition(value, schema, at, depth, state, stack, exempt) {
   return result
 }
 
-// The names a value going `side` does not owe: `inherited`, plus the
-// `readOnly` / `writeOnly` properties the schema and its `allOf` members
-// declare, however deep.
 function exemptions(schema, side, inherited) {
   const names = new Set(inherited)
   const seen = new Set()
@@ -371,10 +305,8 @@ function codePoints(text) {
   return count
 }
 
-// Floating-point division leaves `0.3 / 0.1` at 2.9999999999999996: a
-// quotient that close to an integer is one. The tolerance is the division's
-// own rounding error, a few ulps of the quotient — a fixed share of it would
-// let `1e9 + 0.5` pass as a multiple of 1.
+// Tolerates the division's rounding error (`0.3 / 0.1`), a few ulps: a looser tolerance would
+// pass `1e9 + 0.5` as a multiple of 1.
 function isMultiple(value, divisor) {
   const quotient = value / divisor
   if (!Number.isFinite(quotient)) return true
@@ -384,8 +316,6 @@ function isMultiple(value, divisor) {
   )
 }
 
-// RFC 3339 §5.6: full-date, partial-time, time-offset; `T` and `Z` in either
-// case, a leap second allowed.
 const FULL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const FULL_TIME = /^([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/
 

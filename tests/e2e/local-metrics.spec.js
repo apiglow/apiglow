@@ -1,20 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { API_BASE, closeMobilePanels, gotoApp, mockApi, send, tryIt } from './helpers.js'
 
-// Local metrics surfaces (docs/architecture.md §5.6): what the browser's own
-// history says about this reader's use of the API — the recent-calls strip on
-// the endpoint, the most-used card on the overview. Both are read-only views
-// over `apidoc-history`, and both state whose calls they are counting.
-
-// Written straight into IndexedDB rather than sent: the ranking needs a
-// history several calls deep, and the surfaces read the store, not the wire.
 async function seedHistory(page, entries) {
   await page.evaluate(async (rows) => {
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open('apidoc-history', 2)
-      // The app creates the database on its first write, which a seeded test
-      // has not done: without this the open succeeds on an empty database and
-      // the transaction below fails on a store nobody created.
       request.onupgradeneeded = () => {
         const store = request.result.createObjectStore('entries', {
           keyPath: 'id',
@@ -66,24 +56,19 @@ test('the strip lists this browser’s calls and opens them in the history', asy
     }),
     entry('getPet', { timestamp: 1_750_000_080_000, durationMs: 999 }),
   ])
-  // A hash-only goto is a same-document navigation: the app would keep the
-  // history it read before the seed. The reload is what makes it look again.
+  // A hash-only goto does not reload the document: the app would keep the history it read before
+  // the seed.
   await page.reload()
   await gotoApp(page, '#/op/listPets')
 
   const strip = page.locator('main section#recent')
   await expect(strip).toBeVisible()
-  // The local scope is the claim, so it is asserted like one.
   await expect(strip).toContainText('from this browser')
   await expect(strip.locator('li')).toHaveCount(2)
   await expect(strip).toContainText('128 ms')
   await expect(strip).toContainText('401')
-  // The other endpoint's call, seeded between the two above, is not this
-  // endpoint's business — and it is the only one timed at 999 ms.
   await expect(strip).not.toContainText('999 ms')
 
-  // The op deep link opened the sheet below lg, and its scrim covers the strip:
-  // reading it works through the scrim, clicking it does not.
   await closeMobilePanels(page)
   await strip.getByRole('button', { name: 'Open in history' }).click()
   await expect(historyModal(page)).toBeVisible()

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { headFor } from '../src/shell/head.js'
 
-// docs/seo.md §3 — what the app puts in <head> for each route. Only the
-// derivation is tested here; writing it into the document is e2e territory
-// (tests/e2e/head.spec.js).
-
 const model = {
   info: {
     title: 'Pet Store',
@@ -58,8 +54,6 @@ describe('titles', () => {
   it('names the workflow once its document is in hand', () => {
     const scenario = { id: 'onboarding', name: 'Adopt a pet' }
     expect(headFor({ type: 'scenario', scenario }, model).title).toBe('Adopt a pet — Pet Store')
-    // A declared scenario is listed under the title the config gave it: the
-    // head says what the nav says.
     expect(headFor({ type: 'scenario', scenario, title: 'Onboarding' }, model).title).toBe(
       'Onboarding — Pet Store',
     )
@@ -189,8 +183,6 @@ describe('json-ld', () => {
   it('claims nothing for the views that carry no document content', () => {
     expect(headFor({ type: 'audit' }, model).jsonLd).toBeNull()
     expect(headFor({ type: 'first-call' }, model).jsonLd).toBeNull()
-    // A scenario route with nothing resolved yet, and an import that is
-    // nobody's page.
     expect(headFor({ type: 'scenario' }, model).jsonLd).toBeNull()
     expect(headFor({ type: 'scenario-import' }, model).jsonLd).toBeNull()
   })

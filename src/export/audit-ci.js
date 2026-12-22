@@ -3,21 +3,8 @@ import { SEVERITIES } from '../audit/constants.js'
 import { RULES } from '../audit/rules/index.js'
 import { t } from '../i18n/index.js'
 
-// The reports `apiglow audit` writes for a CI platform to display itself
-// (docs/audit.md §8.4): SARIF for code scanning, GitHub workflow commands for
-// annotations on the diff, GitLab Code Quality for the merge request widget.
-// Pure functions of the CLI's results — one per spec, findings fingerprinted
-// and placed — like the other generators of this directory. The messages are
-// the report's, in the report's language.
-
-// GitHub code scanning reads at most this many results per run and drops the
-// upload beyond it: the cap is applied here, in a chosen order, and the CLI
-// says on stderr what it left out.
 export const SARIF_RESULT_CAP = 25000
 
-// GitHub shows at most ten annotations of each type per step and drops the rest
-// without a word: a summary notice has to take one of the ten notice slots to
-// say how many it dropped.
 export const ANNOTATIONS_PER_TYPE = 10
 
 const SARIF_LEVEL = { error: 'error', warning: 'warning', info: 'note' }
@@ -28,9 +15,6 @@ const CODE_QUALITY_SEVERITY = { error: 'critical', warning: 'major', info: 'mino
 const DEFAULT_SEVERITY = new Map(RULES.map((rule) => [rule.id, rule.severity]))
 const CATEGORY = new Map(RULES.map((rule) => [rule.id, rule.category]))
 
-// SARIF 2.1.0, one run per spec. `tool`: { name, version, homepage }.
-// `baseline`: whether a baseline was applied, which is when each result can
-// say whether it is new.
 export function toAuditSarif(results, { tool, baseline }) {
   const runs = results.map(({ id, source, report }) => {
     const findings = ordered(findingsOf(report)).slice(0, SARIF_RESULT_CAP)
@@ -45,8 +29,7 @@ export function toAuditSarif(results, { tool, baseline }) {
           rules: ruleIds.map((ruleId) => sarifRule(ruleId, report.profile)),
         },
       },
-      // The category GitHub files the run's alerts under: one per spec, so that
-      // each spec's alerts close on their own when its findings are fixed.
+      // GitHub takes what precedes the last `/` as the category: keep the trailing slash.
       automationDetails: { id: `apiglow-audit/${id}/` },
       results: findings.map((finding) => ({
         ruleId: finding.ruleId,
@@ -78,9 +61,6 @@ export function toAuditSarif(results, { tool, baseline }) {
   return `${JSON.stringify(sarif, null, 2)}\n`
 }
 
-// The texts are the rule's templates — `{name}` and the like are each result's
-// `properties.params` — as in the JSON report: a rule is described once, and
-// its results differ by those values.
 function sarifRule(ruleId, profile) {
   const configured = profile?.rules?.[ruleId]
   const severity = SEVERITIES.includes(configured) ? configured : DEFAULT_SEVERITY.get(ruleId)
@@ -108,7 +88,6 @@ function sarifLocation(finding, source) {
   const logical = [{ name: finding.location || undefined, fullyQualifiedName: finding.dataPath }]
   if (finding.position)
     return { physicalLocation: physical(finding.position), logicalLocations: logical }
-  // A schema fetched from a URL has no line to point at, but it has an address.
   if (/^[a-z][a-z0-9+.-]*:/i.test(source)) {
     return { physicalLocation: { artifactLocation: { uri: source } }, logicalLocations: logical }
   }
@@ -122,8 +101,6 @@ function physical({ file, line, column }) {
   }
 }
 
-// A relative path stays relative — code scanning resolves it against the
-// checkout — and an absolute one becomes a `file:` URI.
 function fileUri(file) {
   const path = file.replaceAll('\\', '/')
   if (path.startsWith('/')) return `file://${encodeURI(path)}`
@@ -131,10 +108,6 @@ function fileUri(file) {
   return encodeURI(path)
 }
 
-// GitHub workflow commands, one line each: what a step prints on stdout to
-// annotate the diff. New findings first, so that a baseline's known findings
-// never take the slots a regression needs; at most ANNOTATIONS_PER_TYPE of each
-// type, then one notice with the count left out.
 export function toAuditAnnotations(results) {
   const multi = results.length > 1
   const findings = results.flatMap(({ id, report }) =>
@@ -156,7 +129,6 @@ export function toAuditAnnotations(results) {
     lines.push({ type, line: annotation(type, finding, multi ? id : null) })
   }
   if (omitted && used.notice === ANNOTATIONS_PER_TYPE) {
-    // The summary needs a notice slot: the last finding notice gives it up.
     const last = lines.findLastIndex((entry) => entry.type === 'notice')
     lines.splice(last, 1)
     omitted++
@@ -190,8 +162,7 @@ function annotation(type, finding, spec) {
   return `::${type} ${properties.join(',')}::${escapeData(message.join('\n'))}`
 }
 
-// The runner's own escaping rules for workflow commands: `%`, CR and LF in the
-// message; also `:` and `,` in a property, where they would end it.
+// `%` first: the other replacements introduce it.
 function escapeData(text) {
   return text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')
 }
@@ -200,9 +171,6 @@ function escapeProperty(text) {
   return escapeData(text).replaceAll(':', '%3A').replaceAll(',', '%2C')
 }
 
-// GitLab Code Quality: the subset of the Code Climate format GitLab reads. Our
-// fingerprint is what lets the merge request widget tell new findings from
-// resolved ones by comparing two pipelines.
 export function toAuditCodeQuality(results) {
   const issues = results.flatMap(({ source, report }) =>
     findingsOf(report).map((finding) => ({
@@ -219,8 +187,6 @@ export function toAuditCodeQuality(results) {
   return `${JSON.stringify(issues, null, 2)}\n`
 }
 
-// New before known, then most severe first; report order within. The engine
-// sorts by severity inside a category, not across them.
 function ordered(findings) {
   const rank = (finding) =>
     (finding.known ? SEVERITIES.length : 0) + SEVERITIES.indexOf(finding.severity)

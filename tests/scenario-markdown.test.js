@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { toScenarioMarkdown } from '../src/export/scenario-markdown.js'
 import { normalizeScenario } from '../src/scenarios/model.js'
 
-// The workflow counterpart of `endpoint-markdown.test.js`: one scenario, one
-// Markdown document (docs/scenario-handoff.md §3.1). The whole rendering is
-// covered by the snapshot; the cases below pin the decisions a snapshot states
-// without asserting.
-
 const OPS = [
   {
     id: 'createPet',
@@ -33,8 +28,6 @@ const OPS = [
   },
 ]
 
-// Frozen scenario (stable step ids), like `scenario-exports.test.js`: the
-// snapshot must be stable too.
 const SCENARIO = normalizeScenario(
   {
     id: 'onboarding',
@@ -76,12 +69,8 @@ describe('toScenarioMarkdown', () => {
     ).toMatchSnapshot()
   })
 
-  // The prerequisites panel of the scenario page and this document answer "why
-  // would this fail" with the same computation, or the published page and the
-  // page in the app disagree (§3.1).
   it('asks only for what no step produces and the scenario does not carry', () => {
     const markdown = toScenarioMarkdown(SCENARIO, { ops: OPS })
-    // `petId` is extracted by step 1, `ownerName` and `auth.apiKey` are inputs.
     expect(markdown).not.toContain('- `{{petId}}`')
     expect(markdown).not.toContain('## Prerequisites')
   })
@@ -94,8 +83,6 @@ describe('toScenarioMarkdown', () => {
     expect(toScenarioMarkdown(scenario, { ops: OPS })).toContain('- `{{petId}}`')
   })
 
-  // Rule 12: an input is the one place the model holds a literal value, and
-  // `auth.*` is the model's own name for a variable holding a credential.
   it('masks a credential carried as an input, and only that', () => {
     const markdown = toScenarioMarkdown(SCENARIO, { ops: OPS })
     expect(markdown).not.toContain('sk-live-42')

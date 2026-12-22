@@ -6,7 +6,6 @@ import { toHar } from '../src/export/har.js'
 import { toMarkdownReport } from '../src/export/markdown.js'
 import { toPostmanCollection } from '../src/export/postman.js'
 
-// Fixed history entry: snapshots must be deterministic.
 const getEntry = {
   timestamp: 1750000000000,
   envName: 'staging',
@@ -61,8 +60,6 @@ const failedEntry = {
   durationMs: 45,
 }
 
-// Bodies that are not text: `body` holds a display line only, the structured
-// shape next to it is what every exporter reads.
 const fileEntry = {
   ...postEntry,
   opId: 'uploadFile',
@@ -123,9 +120,6 @@ describe('cURL export', () => {
     )
   })
 
-  // A per-part header is the one thing a browser cannot express (FormData sets
-  // Content-Disposition and nothing else): the export is where the encoding
-  // object survives in full.
   it('multipart part: the encoding content type and headers in cURL syntax', () => {
     const curl = toCurl({
       method: 'post',
@@ -146,7 +140,6 @@ describe('cURL export', () => {
     )
   })
 
-  // `--data` would strip the newlines and corrupt anything that isn't text.
   it('binary body: --data-binary on the file name', () => {
     expect(curlFromEntry(fileEntry)).toBe(
       "curl -X POST 'https://api.example.com/v1/pet/42/uploadImage' \\\n" +
@@ -203,10 +196,6 @@ describe('HAR 1.2 export', () => {
 
   it('full entry', () => {
     const { creator, ...log } = toHar(getEntry).log
-    // Kept out of the snapshot and checked against package.json instead: the
-    // creator block names the running build, so freezing it would turn every
-    // version bump into a snapshot diff — and a stale literal here is exactly
-    // how the export came to claim a version it was not.
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
     expect(creator).toEqual({ name: pkg.name, version: pkg.version })
     expect({ log }).toMatchSnapshot()
@@ -216,8 +205,6 @@ describe('HAR 1.2 export', () => {
     expect(timingsOf(getEntry)).toEqual({ send: 0, wait: 110, receive: 13 })
   })
 
-  // HAR 1.2 has no file mode: the file is named in `comment`, its bytes stay
-  // out — they were never stored, and inventing a `text` would be a lie.
   it('names a binary body without inventing its content', () => {
     const request = toHar(fileEntry).log.entries[0].request
     expect(request.bodySize).toBe(2048)
@@ -246,8 +233,6 @@ describe('HAR 1.2 export', () => {
     })
   })
 
-  // What the browser measured on the wire replaces the character count HAR had
-  // to make do with (docs/network-insights.md §5.3).
   it('maps the transfer snapshot onto the standard size fields', () => {
     const withTransfer = {
       ...getEntry,
@@ -275,8 +260,6 @@ describe('HAR 1.2 export', () => {
     expect(response.httpVersion).toBe('h2')
   })
 
-  // Nothing observed the exchange: the field stays (HAR requires it) and stays
-  // empty, rather than asserting a version out of habit.
   it('leaves the protocol empty when none was observed', () => {
     const [known] = toHar({ ...getEntry, transfer: { protocol: '' } }).log.entries
     expect(known.request.httpVersion).toBe('')
@@ -286,8 +269,6 @@ describe('HAR 1.2 export', () => {
     expect(failed.response.httpVersion).toBe('')
   })
 
-  // Cross-origin without Timing-Allow-Origin there is no snapshot at all, and
-  // an entry predating the feature has no field: both keep today's export.
   it('leaves an entry without a snapshot exactly as it was', () => {
     const response = toHar(getEntry).log.entries[0].response
     expect(response.content.size).toBe(response.content.text.length)
@@ -297,8 +278,6 @@ describe('HAR 1.2 export', () => {
   })
 
   it('network failure: the split never produces a negative receive', () => {
-    // Since headers never arrived, the inherited headersMs can exceed the
-    // total — HAR forbids a negative duration.
     expect(timingsOf({ ...getEntry, response: null, error: 'network', durationMs: 45 })).toEqual({
       send: 0,
       wait: 45,

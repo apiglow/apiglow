@@ -4,11 +4,6 @@ import { el, text } from './dom.js'
 import { pointerToPath } from '../scenarios/pointer.js'
 import { statusColorClass } from './method-colors.js'
 
-// Rendering of a step result (docs/scenarios.md §5.2) — shared by the timeline
-// of the scenario view and by the step-by-step bar: the two execution
-// modes produce the same object, they must read it the same way.
-
-// Step status color: static map (rule 2 — no built classes).
 const STATUS_BADGE = {
   ok: 'badge badge-success badge-sm',
   failed: 'badge badge-error badge-sm',
@@ -16,9 +11,6 @@ const STATUS_BADGE = {
   skipped: 'badge badge-ghost badge-sm',
 }
 
-// `showMissing`: the step-by-step bar offers an entry form instead
-// of the list of missing variables — repeating "define them in
-// the environment" right above the field waiting for them wouldn't help anyone.
 export function stepReportBlock(result, { openHistory = null, showMissing = true } = {}) {
   const status = result.result?.response?.status
   const head = el(
@@ -40,9 +32,6 @@ export function stepReportBlock(result, { openHistory = null, showMissing = true
   if (result.result && openHistory) {
     const link = el('button', 'btn btn-ghost btn-xs', text(t('scenario.viewInHistory')))
     link.type = 'button'
-    // The step, not just its endpoint: the popin must open on THIS
-    // entry, expanded — an endpoint called twenty times doesn't help. Sorting, for
-    // its part, is decided by the caller: the scenario view frames on its scenario.
     link.addEventListener('click', () => openHistory({ opId: result.opId, stepId: result.stepId }))
     head.append(link)
   }
@@ -83,10 +72,6 @@ export function stepReportBlock(result, { openHistory = null, showMissing = true
   return el('div', 'border-t border-base-300 pt-2 flex flex-col gap-1', head, ...lines)
 }
 
-// One failed check, one line. Four shapes rather than one, because the ops
-// fail in genuinely different ways: a query assertion has neither an expected
-// value nor an observed one (an empty nodelist is the whole failure), and a
-// pattern is not a value the reader should see quoted like a literal.
 function checkLabel(check) {
   if (check.kind === 'status') {
     return t('scenario.checkStatus', { expected: check.expected, actual: check.actual })
@@ -97,8 +82,6 @@ function checkLabel(check) {
       reason: t(`scenario.match.${check.code ?? 'empty'}`),
     })
   }
-  // The verdict names the path the way the editor displays it: two notations
-  // for the same field would make the failure unrecognizable.
   const pointer = pointerToPath(check.pointer) || t('scenario.chain.wholeBody')
   if (check.op === 'regex' && !check.code) {
     return t('scenario.checkRegex', {

@@ -5,8 +5,6 @@ import { MAX_SCENARIOS_PER_SPEC, ScenarioStore } from '../src/storage/scenarios.
 
 const named = (name) => createScenario({ name })
 
-// No clear() on the store — scenarios are never bulk-deleted by the app, so
-// the test wipes them the same way the UI would.
 async function wipe(store) {
   for (const scenario of await store.list()) await store.remove(scenario.id)
 }
@@ -52,9 +50,6 @@ describe('write and read', () => {
   })
 
   it('re-validates records on read instead of returning them raw', async () => {
-    // Reading a database is an untrusted input like any other — the store
-    // shares an origin with the host page and is editable from devtools — so
-    // the unusable step is dropped on the way out.
     const scenario = named('mixed')
     await store.add({ ...scenario, steps: [createStep({ opId: 'listPets' }), { note: 'no opId' }] })
     const read = await store.get(scenario.id)

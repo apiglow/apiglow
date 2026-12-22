@@ -1,9 +1,3 @@
-// Full Markdown of an operation, generated from the normalized model:
-// "Copy page" and LLM prompts (the doc is a hash-based SPA, an LLM can't
-// fetch it by URL — the content has to travel with the prompt). Pure
-// function, tested by snapshot. Labels in English like the other exports:
-// these are technical artifacts, not UI.
-
 import { displayableExample } from '../openapi/examples.js'
 import { serverAddress } from '../openapi/servers.js'
 
@@ -55,8 +49,6 @@ function bulletFor(name, schema, required, depth) {
   return line
 }
 
-// Nested bullet list of a schema: bounded depth, cycles cut off by the
-// `circular` flag set at normalization (rule 7).
 function schemaBullets(schema, depth = 0) {
   if (!schema || depth > MAX_DEPTH || schema.circular) return []
   const lines = []
@@ -75,8 +67,6 @@ function schemaBullets(schema, depth = 0) {
     }
   } else if (schema.kind === 'composite') {
     schema.composite.variants.forEach((variant, i) => {
-      // Schema name when it has one (title, otherwise originating component):
-      // "variant 2" alone says nothing about what the LLM needs to send.
       const name = variant?.title ?? variant?.schemaName
       const label = `${schema.composite.keyword} variant ${i + 1}${name ? `: ${name}` : ''}`
       lines.push(`${'  '.repeat(depth)}- ${label} (${typeOf(variant)})`)
@@ -97,9 +87,6 @@ function exampleBlock(content) {
 }
 
 function contentBlock(content) {
-  // Sequential media type (3.2): `itemSchema` describes one element of the
-  // stream, which is the useful information — the whole body's schema is
-  // often absent.
   const lines = []
   if (content.itemSchema) {
     lines.push('Stream item:', '')
@@ -118,8 +105,6 @@ function contentBlock(content) {
 export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
   const lines = []
   if (op.kind === 'webhook') {
-    // Reversed direction: no URL to display, the API calls the integrator's
-    // server — the event name replaces the path.
     lines.push(`# Webhook: ${op.summary || op.name}`)
     lines.push(
       '',
@@ -135,9 +120,6 @@ export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
   }
   if (op.deprecated) lines.push('', '> Deprecated')
 
-  // Identity and provenance, as a block rather than prose: `operationId` is
-  // how links, callbacks and Arazzo workflows name this operation, so a
-  // reader that only ever sees the Markdown still has the handle they need.
   const meta = []
   if (op.operationId) meta.push(`- Operation ID: \`${op.operationId}\``)
   if (op.tags?.length) meta.push(`- Tags: ${op.tags.join(', ')}`)
@@ -149,8 +131,6 @@ export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
 
   if (op.description) lines.push('', op.description.trim())
 
-  // An operation-level `servers` overrides the document's base URL, so the
-  // `http` block above is wrong for this one operation unless it says so.
   if (op.servers?.length) {
     lines.push('', '## Servers', '', 'These override the base URL above for this operation:', '')
     for (const server of op.servers) {
@@ -159,9 +139,6 @@ export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
     }
   }
 
-  // `security` present = the operation overrides the document's requirement.
-  // An empty array is not "unspecified": it is an explicit opt-out, and a
-  // reader who cannot tell the two apart sends a pointless credential.
   if (op.security) {
     lines.push('', '## Authentication', '')
     if (!op.security.length) {
@@ -192,7 +169,6 @@ export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
     for (const p of params) {
       let line = bulletFor(p.name, p.schema, p.required, 0)
       const desc = oneLine(p.description)
-      // The parameter's description takes precedence over the schema's (already included).
       if (desc && !line.includes(desc)) line += ` — ${desc}`
       lines.push(line)
     }
@@ -211,7 +187,6 @@ export function toEndpointMarkdown(op, { baseUrl = '' } = {}) {
   if (op.responses?.length) {
     lines.push('', '## Responses')
     for (const response of op.responses) {
-      // `summary` (3.2) takes precedence over `description`, which became optional.
       const desc = response.summary ? oneLine(response.summary) : oneLine(response.description)
       lines.push('', `### ${response.status}${desc ? ` — ${desc}` : ''}`)
       if (response.headers?.length) {

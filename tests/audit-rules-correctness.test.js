@@ -254,8 +254,6 @@ describe('required-property-declared', () => {
     expect(result).toMatchObject({ checks: 3, findings: [] })
   })
 
-  // A branch requiring what its parent lists, an allOf member requiring what
-  // a sibling defines: the usual way to write a variant.
   it('counts what the schema it is composed into declares', () => {
     const result = run(
       requiredPropertyDeclared,
@@ -573,7 +571,6 @@ describe('example-type-mismatch — in depth', () => {
     }
     expect(run(exampleTypeMismatch, component({ ...variants, example: 'a' })).findings).toEqual([])
     const missed = run(exampleTypeMismatch, component({ ...variants, example: { kind: 1 } }))
-    // The branch the value got furthest into says why.
     expect(missed.findings[0].params).toMatchObject({ keyword: 'type', at: '$.kind' })
     const neither = run(exampleTypeMismatch, component({ ...variants, example: 3 }))
     expect(neither.findings[0].params).toMatchObject({ keyword: 'oneOf', at: '$' })
@@ -856,8 +853,6 @@ describe('required-with-default', () => {
         },
       }),
     )
-    // `status` is optional and `ghost` is declared nowhere (another rule's
-    // finding): one check, one finding, on `name`.
     expect(result.checks).toBe(1)
     expect(result.findings[0]).toMatchObject({
       dataPath: '/paths/~1pets/post/requestBody/content/application~1json/schema/properties/name',
@@ -867,7 +862,6 @@ describe('required-with-default', () => {
 })
 
 describe('unused-component', () => {
-  // The source keeps its $refs — that is the whole point of this rule.
   const source = doc({
     paths: {
       '/pets': {
@@ -903,8 +897,6 @@ describe('unused-component', () => {
     expect(result.checks).toBe(6)
     expect(result.findings.map((finding) => finding.params)).toEqual([
       { section: 'schemas', name: 'Ghost' },
-      // A request body nothing `$ref`s is as dead as a schema nothing `$ref`s —
-      // and was invisible to this rule until the sections list followed the spec.
       { section: 'requestBodies', name: 'PetBody' },
       { section: 'securitySchemes', name: 'unusedScheme' },
     ])
@@ -959,14 +951,12 @@ describe('response-substance', () => {
         200: { description: 'OK' },
         201: { content: { 'application/json': { schema: { type: 'object' } } } },
         202: { content: { 'application/json': { example: { id: 1 } } } },
-        // 3.2: summary alone is substance.
         404: { summary: 'Not found' },
       }),
     )
     expect(result).toMatchObject({ checks: 4, findings: [] })
   })
 
-  // A file or plain text says what the payload is by its type alone.
   it('counts a file or plain-text media type as content on its own', () => {
     const result = run(
       responseSubstance,
@@ -1003,8 +993,6 @@ describe('response-substance', () => {
   })
 })
 
-// Same resolution as `buildDiscriminator` in the model, on a dereferenced
-// document: the fixture shares object identity the way ref-parser leaves it.
 describe('discriminator-mapping', () => {
   const polymorphic = (mapping, extra = {}) => {
     const Cat = { type: 'object', properties: { petType: { type: 'string' } } }
@@ -1043,8 +1031,6 @@ describe('discriminator-mapping', () => {
     })
   })
 
-  // Parent-side idiom: nothing lists the subtypes, they point back through
-  // `allOf` — a mapping target found that way must not be flagged.
   it('resolves the subtypes of a parent that declares no variants', () => {
     const Animal = {
       type: 'object',
@@ -1093,7 +1079,6 @@ describe('link-target', () => {
       linkTarget,
       linked({
         Read: { operationRef: '#/paths/~1pets~1{petId}/get' },
-        // No operationId on the target: the pointer is the only way to name it.
         Drop: { operationRef: '#/paths/~1pets~1%7BpetId%7D/delete' },
       }),
     )
@@ -1104,9 +1089,7 @@ describe('link-target', () => {
     const result = run(
       linkTarget,
       linked({
-        // Another document: legitimate, and not something we can follow.
         Elsewhere: { operationRef: 'https://other.example.com/api.json#/paths/~1x/get' },
-        // Neither field: an invalid Link Object, a validator's business.
         Empty: { description: 'nothing declared' },
       }),
     )
@@ -1132,8 +1115,6 @@ describe('link-target', () => {
     expect(result.findings.map((finding) => finding.params.target)).toEqual(['#/paths/~1nope/get'])
   })
 
-  // The hide filter is documentation-level: a hidden operation is still
-  // declared, so the link is correct even though the doc shows no page for it.
   it('accepts a link at a hidden operation', () => {
     const result = run(linkTarget, linked({ Read: { operationId: 'getPet' } }), {
       hide: ['getPet'],
@@ -1143,8 +1124,6 @@ describe('link-target', () => {
 })
 
 describe('field-without-value', () => {
-  // What a YAML flow mapping cut by an unquoted comma parses to:
-  // `{ type: string, description: The signed mandate, as uploaded by the client }`.
   const cut = {
     type: 'string',
     description: 'The signed mandate',
@@ -1208,8 +1187,6 @@ describe('field-without-value', () => {
     ).toBe(0)
   })
 
-  // The fields whose value is any JSON value, and the payloads under them: an
-  // example's nulls are the API's data.
   it('leaves alone what takes any value, nulls included', () => {
     const schema = {
       type: ['string', 'null'],
@@ -1282,8 +1259,6 @@ describe('field-without-value', () => {
     expect(result.findings.map((f) => f.dataPath)).toEqual(['/components/schemas/S/as uploaded'])
   })
 
-  // A property is a name, not a keyword: one called `value` or `default` holds
-  // a schema like any other.
   it('tells a property named like a payload keyword from the keyword', () => {
     const properties = {
       value: { type: 'string', description: null },

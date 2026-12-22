@@ -1,6 +1,3 @@
-// Multi-spec (docs/multi-spec.md, criteria §7): spec selector,
-// deep-links prefixed #/s/{id}/…, storage isolation per spec, and single
-// form unchanged (bare routes, unprefixed keys).
 import { test, expect } from '@playwright/test'
 import {
   clickNavOp,
@@ -28,7 +25,6 @@ function specTrigger(page) {
 async function switchSpec(page, specId) {
   await specTrigger(page).click()
   await page.locator(`spec-switcher [data-spec-option="${specId}"]`).click()
-  // The switch reloads the page: we wait for the new spec's nav.
   await expect(page.locator('api-nav a[data-op-id]').first()).toBeAttached()
 }
 
@@ -69,12 +65,10 @@ test('the selector switches nav, doc, environments and routes (criterion 1)', as
   await expect(page.locator('api-nav a[data-op-id="listInvoices"]')).toBeAttached()
   await expect(page.locator('api-nav a[data-op-id="listPets"]')).toHaveCount(0)
   await expect(page.locator('main h1')).toHaveText('Billing E2E API')
-  // Spec environments: root (shared) + the one declared by billing.
   await openEnvSwitcher(page)
   await expect(envOptions(page)).toHaveCount(2)
   await expect(envOptions(page).filter({ hasText: 'billing-env' })).toHaveCount(1)
 
-  // The choice persists: returning without a hash reopens the selected spec.
   await page.goto(MULTI_PAGE)
   await expect(page.locator('api-nav a[data-op-id="listInvoices"]').first()).toBeAttached()
 })
@@ -82,8 +76,6 @@ test('the selector switches nav, doc, environments and routes (criterion 1)', as
 test('the header branding follows the active spec, with fallback to the root', async ({ page }) => {
   const brand = page.locator('header .navbar-start a').first()
   await gotoMulti(page)
-  // pets declares nothing: root name, no logo. The version badge
-  // lives in the brand in multi-spec too, hence the contains.
   await expect(brand).toContainText('E2E Multi Docs')
   await expect(brand.locator('img')).toHaveCount(0)
 
@@ -160,14 +152,11 @@ test('a long title truncates inside the one-line bar, after the brand has yielde
     expect(bar.brandYielded, `brand whole at ${width} px`).toBe(true)
     expect(bar.spill, `over the tools at ${width} px`).toBeLessThanOrEqual(0)
     expect(bar.overflow, `sideways scroll at ${width} px`).toBeLessThanOrEqual(0)
-    // Below 360 px the bar may wrap (docs/architecture.md §5.16).
     if (width >= 360) expect(bar.height, `wrapped at ${width} px`).toBeLessThanOrEqual(56)
   }
 })
 
 test('a deep-link to a non-selected spec loads it directly (criterion 2)', async ({ page }) => {
-  // Preference set on pets, then reload on a billing route: the
-  // hash (rule 2) wins over the preference (rule 3).
   await gotoMulti(page)
   await gotoMulti(page, '#/s/billing/op/listInvoices')
   await expect(page.locator('api-endpoint-doc')).toContainText('List invoices')
@@ -187,8 +176,6 @@ test('environments and history are isolated per spec (criterion 4)', async ({ pa
   await expectResponded(page)
   await expect.poll(() => calls.length).toBe(1)
 
-  // Storage prefixed by spec: pets values cannot leak
-  // to billing, they live under distinct keys.
   const keys = await localStorageKeys(page)
   expect(keys).toContain('apidoc:pets:environments')
   expect(keys).not.toContain('apidoc:environments')
@@ -200,12 +187,9 @@ test('environments and history are isolated per spec (criterion 4)', async ({ pa
   await switchSpec(page, 'billing')
   const billingKeys = await localStorageKeys(page)
   expect(billingKeys).toContain('apidoc:billing:environments')
-  // billing's history does not show the entry sent from pets.
   await openHistory(page)
   await expect(page.locator('request-history-list .modal-box')).toBeVisible()
   await expect(page.locator('request-history-list .modal-box .collapse')).toHaveCount(0)
-  // The list is scoped, the retention bound is not: it counts the entry sent
-  // from pets, because that is the entry the purge will act on.
   await expect(page.locator('request-history-list .modal-box')).toContainText('1/500 entries kept')
 })
 
@@ -214,26 +198,20 @@ test('scenarios are declared, routed and stored per spec (docs/scenarios.md §9)
 }) => {
   await gotoMulti(page)
   const scenarios = page.locator('api-nav a[data-scenario-id]')
-  // Declared in pets' specs[] entry: visible here, prefixed route.
   await openDrawerIfMobile(page)
   await scenarios.filter({ hasText: 'Onboarding' }).click()
   expect(page.url()).toContain('#/s/pets/scenario/onboarding')
   await expect(page.locator('api-scenario-view')).toContainText('3 step(s)')
 
-  // A local scenario created under pets belongs only to pets.
   await openDrawerIfMobile(page)
   await page.locator('api-nav').getByRole('button', { name: '+ New scenario' }).click()
   await expect(scenarios).toHaveCount(2)
   expect(page.url()).toContain('#/s/pets/scenario/')
 
   await switchSpec(page, 'billing')
-  // Neither pets' config scenario (no root merge), nor its local one.
   await expect(scenarios).toHaveCount(0)
 })
 
-// Per-spec overrides: almost all config is redeclared in an
-// openapi.specs[] entry. billing cuts scenarios, imposes its theme and locks
-// its environments — pets, meanwhile, keeps the root values.
 test('each spec carries its own settings: theme, features, environment lock', async ({ page }) => {
   await gotoMulti(page)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
@@ -241,7 +219,6 @@ test('each spec carries its own settings: theme, features, environment lock', as
   await expect(
     page.locator('api-nav').getByRole('button', { name: '+ New scenario' }),
   ).toBeVisible()
-  // Two root themes available: the selector is there.
   await expect(page.locator('theme-switcher')).toHaveCount(1)
   await openEnvSwitcher(page)
   await expect(
@@ -251,16 +228,13 @@ test('each spec carries its own settings: theme, features, environment lock', as
 
   await switchSpec(page, 'billing')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-  // Only one theme offered: nothing left to choose, the selector disappears.
   await expect(page.locator('theme-switcher')).toHaveCount(0)
-  // Scenarios feature cut for this spec only.
   await openDrawerIfMobile(page)
   await expect(page.locator('api-nav').getByText('SCENARIOS')).toHaveCount(0)
   await openDrawerIfMobile(page)
   await expect(page.locator('api-nav').getByRole('button', { name: '+ New scenario' })).toHaveCount(
     0,
   )
-  // Locked environments: the selector remains, management disappears.
   await openEnvSwitcher(page)
   await expect(envOptions(page)).toHaveCount(2)
   await expect(page.locator('env-switcher').getByText('Environments', { exact: true })).toHaveCount(
@@ -271,7 +245,6 @@ test('each spec carries its own settings: theme, features, environment lock', as
 test('single spec: bare routes, unprefixed keys, no selector (criterion 3)', async ({ page }) => {
   await gotoApp(page, '#/op/listPets')
   await clickNavOp(page, 'getPet')
-  // No spec prefix in generated URLs, no spec selector.
   expect(page.url()).toContain('#/op/getPet')
   expect(page.url()).not.toContain('#/s/')
   await expect(page.locator('spec-switcher summary')).toHaveCount(0)
@@ -281,15 +254,7 @@ test('single spec: bare routes, unprefixed keys, no selector (criterion 3)', asy
   expect(keys.filter((k) => k.includes(':pets:'))).toEqual([])
 })
 
-// The selector sits mid-header, between the brand and the tools, so its list
-// starts around 250 px in — and daisyUI aligns it to that start. An 18 rem list
-// therefore ran off the right edge and gave the whole page a horizontal scroll,
-// which nothing else here would notice: the reflow suite measures the
-// single-spec fixture, where there is no selector at all.
-//
-// A phone width and not 320 px: narrower, the header's first row runs out of
-// room, the trigger wraps back to the left and the list fits by accident — the
-// defect needs the brand, the version badge and the trigger to share a line.
+// Not narrower: at 320 px the header wraps, the trigger moves left and the list fits by accident.
 test.describe('the spec list on a phone', () => {
   test.use({ viewport: { width: 412, height: 800 } })
 
@@ -307,8 +272,6 @@ test.describe('the spec list on a phone', () => {
         right: box.right,
         width: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
-        // Below lg the header wraps: level with the environment pill, that pill
-        // came later in the DOM and painted over the list's first entry.
         onTop: document.elementFromPoint(middle.x, middle.y)?.closest('spec-switcher') !== null,
       }
     })

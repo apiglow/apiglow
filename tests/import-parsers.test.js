@@ -4,10 +4,6 @@ import { parseHar } from '../src/import/har.js'
 import { detectFormat, parseImport } from '../src/import/index.js'
 import { parsePostman } from '../src/import/postman.js'
 
-// The three importers, read as parsers only: what each format says, turned into
-// the one draft shape. Which OPERATION a draft belongs to is `import-match`'s
-// business — nothing here knows a model exists.
-
 const one = (result) => {
   expect(result.errors).toEqual([])
   expect(result.requests).toHaveLength(1)
@@ -29,7 +25,6 @@ describe('parseCurl — quoting', () => {
   })
 
   it("undoes the POSIX '\\'' escape our own export writes", () => {
-    // shellQuote('it's') === "'it'\''s'" — the exact string that comes back.
     const draft = one(parseCurl(`curl 'https://api.test/pets' -H 'X-Note: it'\\''s fine'`))
     expect(draft.headers).toEqual([{ name: 'X-Note', value: "it's fine" }])
   })
@@ -60,7 +55,6 @@ describe('parseCurl — flags', () => {
       { name: 'B', value: '2' },
     ])
     expect(draft.body).toBe('a=1&b=2')
-    // No -X and something to send: curl's own default.
     expect(draft.method).toBe('POST')
   })
 
@@ -346,7 +340,6 @@ describe('parseHar', () => {
     )
     expect(draft.method).toBe('POST')
     expect(draft.name).toBe('POST /v1/pets?dry=1')
-    // Pseudo-headers survive the parser; `match.js` is what drops them.
     expect(draft.headers.map((h) => h.name)).toEqual([':authority', 'content-type'])
     expect(draft.body).toBe('{"name":"Rex"}')
   })

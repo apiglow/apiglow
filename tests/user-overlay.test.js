@@ -19,10 +19,6 @@ import {
 import { setSpecScope } from '../src/storage/prefs.js'
 import { fakeStorage } from './support/fake-storage.js'
 
-// The user overlay (docs/user-overlay.md): storage and its cap, what counts as
-// an overlay document, the dry run, and the one ordering decision the loader
-// carries — the user's fix applies last.
-
 let storage
 
 beforeEach(() => {
@@ -94,8 +90,6 @@ describe('storage', () => {
 })
 
 describe('the hard cap', () => {
-  // Serialized size is what the cap promises, so the fixture is built by
-  // measuring rather than by guessing how many bytes a padded action costs.
   const sized = (bytes) => {
     const document = { overlay: '1.1', actions: [{ target: '$.info', update: { pad: '' } }] }
     const overhead = new TextEncoder().encode(JSON.stringify(document)).length
@@ -117,7 +111,6 @@ describe('the hard cap', () => {
     const result = saveUserOverlay(sized(USER_OVERLAY_MAX_BYTES + 1))
     expect(result).toMatchObject({ ok: false, code: USER_OVERLAY_TOO_LARGE })
     expect(result.bytes).toBe(USER_OVERLAY_MAX_BYTES + 1)
-    // The previous document survives: a refused save is not a clear.
     expect(storage.map.get(`apidoc:${USER_OVERLAY_KEY}`)).toBe(before)
   })
 })
@@ -150,8 +143,6 @@ describe('what counts as an overlay document', () => {
     const parsed = parseUserOverlay(USER_OVERLAY_SKELETON)
     expect(parsed.ok).toBe(true)
     expect(parsed.document.actions).toEqual([])
-    // The example lives outside `actions` precisely so that saving the seed
-    // untouched cannot edit the schema.
     expect(parsed.document['x-example-action'].target).toBeTypeOf('string')
   })
 
@@ -208,9 +199,6 @@ describe('the dry run', () => {
     expect(result.trace[1].matches).toBe(1)
   })
 
-  // The panel prints these two lists in two places — under the action they
-  // belong to, or on their own. Splitting them by identity downstream is what
-  // this contract exists to make unnecessary.
   it('separates what the document said from what its actions did', () => {
     const result = checkUserOverlay(
       JSON.stringify({ overlay: '0.9', actions: [{ target: '$.nope', update: {} }] }),
@@ -252,7 +240,6 @@ describe('loader ordering', () => {
       ],
     })
     expect(loaded.source.paths['/pets'].get.summary).toBe('User summary')
-    // The host's edit is not lost, only outranked where the two collide.
     expect(loaded.source.paths['/pets'].get.tags).toEqual(['pets'])
     expect(loaded.overlays).toMatchObject({ count: 2, actions: 2, user: 2 })
   })
@@ -271,10 +258,6 @@ describe('loader ordering', () => {
   })
 })
 
-// The installation's starting patch (decision 11): declared by the host, written
-// once into the reader's own slot, theirs from then on. What is tested here is
-// the "once" — every way the seed could come back after the reader has had their
-// say is the failure mode this feature had to buy off.
 describe("the host's starting patch", () => {
   const hostDoc = (summary) => ({
     overlay: '1.1',
@@ -307,9 +290,6 @@ describe("the host's starting patch", () => {
     expect(loaded.overlays).toBe(null)
   })
 
-  // The stated contract: a new version of the host's patch reaches every
-  // browser, local edits included. Silent staleness on a schema that keeps
-  // moving is the worse of the two, and the download button is the way out.
   it('replaces the local copy when the declared document changes', async () => {
     await loadInlineApiModel(SOURCE(), { userOverlay: hostDoc('First') })
     saveUserOverlay(overlay([{ target: '$.info', update: { title: 'Mine' } }]))

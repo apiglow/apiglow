@@ -6,8 +6,6 @@ import {
 } from '../src/openapi/no-cors.js'
 
 describe('isNoCorsMethod', () => {
-  // A webhook declared with any other verb never gets the mode offered:
-  // `fetch` would throw instead of sending.
   it('allows the three CORS-safelisted methods only', () => {
     expect(isNoCorsMethod('post')).toBe(true)
     expect(isNoCorsMethod('GET')).toBe(true)
@@ -29,8 +27,6 @@ describe('partitionNoCorsHeaders', () => {
     expect(dropped).toEqual(['X-Webhook-Signature', 'Authorization'])
   })
 
-  // The nominal webhook case: a JSON payload arrives as text/plain, and that is
-  // exactly what the UI has to warn about before the send.
   it('drops the Content-Type of a JSON webhook payload', () => {
     const { kept, dropped } = partitionNoCorsHeaders({ 'Content-Type': 'application/json' })
     expect(kept).toEqual({})
@@ -66,9 +62,8 @@ describe('isNoCorsSafelisted', () => {
     expect(isNoCorsSafelisted('accept', 'text/html (draft)')).toBe(false)
     expect(isNoCorsSafelisted('accept', 'text/html; profile="x"')).toBe(false)
     expect(isNoCorsSafelisted('accept', String.fromCharCode(0x7f))).toBe(false)
-    // `/`, `;`, `=` and `,` stay safe — that is what lets a real media type through.
     expect(isNoCorsSafelisted('accept', 'text/html;q=0.9,text/plain')).toBe(true)
-    // Tab is the one control byte the spec spares.
+    // Tab is the one control byte the Fetch spec does not count as CORS-unsafe.
     expect(isNoCorsSafelisted('accept', `text/html${String.fromCharCode(9)}`)).toBe(true)
   })
 

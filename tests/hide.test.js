@@ -5,7 +5,6 @@ import { toLlmsFullText } from '../src/export/llms-full.js'
 import { compileHideRules } from '../src/openapi/hide.js'
 import { buildSearchIndex, searchIndex } from '../src/search/index.js'
 
-// Document without $ref: buildModel accepts a dereferenced object directly.
 const doc = () => ({
   openapi: '3.1.0',
   info: { title: 'Hide', version: '1' },
@@ -110,8 +109,6 @@ describe('openapi.hide patterns', () => {
   it('targets a tag, and removes it from groups', () => {
     const model = buildModel(doc(), { hide: ['tag:internal'] })
     expect(ids(model)).toEqual(['listPets', 'post-pets', 'deletePet'])
-    // The tag stays declared (only x-apiglow-hide removes it), but its group
-    // is empty so it is absent from the nav.
     expect(model.groups.map((g) => g.tag)).toEqual(['pets'])
   })
 
@@ -139,7 +136,6 @@ describe('compileHideRules', () => {
   it('escapes regex metacharacters outside the wildcard', () => {
     const match = compileHideRules(['/pets/{petId}'])
     expect(match({ id: 'x', method: 'get', path: '/pets/{petId}', tags: [] })).toBe(true)
-    // Without escaping, `{petId}` would be a quantifier and `.` a wildcard.
     expect(match({ id: 'x', method: 'get', path: '/petsXpetId', tags: [] })).toBe(false)
   })
 
@@ -148,11 +144,6 @@ describe('compileHideRules', () => {
   })
 })
 
-// Hiding at normalization is the whole mechanism, but its promise is about
-// what the user can reach: an operation that reappears in the palette, in an
-// export or in the changelog is not hidden, it is just missing from the nav.
-// These assertions are what make the mechanism's placement a guarantee rather
-// than a coincidence.
 describe('a hidden operation is gone from everything downstream', () => {
   const hidden = () => {
     const raw = doc()
@@ -168,7 +159,6 @@ describe('a hidden operation is gone from everything downstream', () => {
     expect(ids).not.toContain('flushCache')
     expect(searchIndex(entries, 'reset')).toEqual([])
     expect(searchIndex(entries, 'flush')).toEqual([])
-    // The rest of the document is still indexed: this is a filter, not a break.
     expect(ids).toContain('listPets')
   })
 
@@ -185,29 +175,20 @@ describe('a hidden operation is gone from everything downstream', () => {
     const after = operationFingerprints(hidden())
     expect(after.map((op) => op.id)).not.toContain('resetDatabase')
     expect(after.map((op) => op.id)).not.toContain('flushCache')
-    // Two visits to the same hidden document compare clean: hiding must not
-    // read as a change either.
     expect(diffOperations(after, after).empty).toBe(true)
-    // What remains fingerprints exactly as it did without the hiding — the
-    // filter changes the set, never the contents.
     const kept = (list) => list.filter((op) => op.id === 'listPets')
     expect(kept(after)).toEqual(kept(before))
   })
 
-  // The one trace hiding deliberately leaves: a count, so the page offering the
-  // published file can say that file declares more than it shows. The names
-  // stay out — this is a figure about the document, not a way back in.
   it('leaves a count behind, and only a count', () => {
     const model = hidden()
     expect(model.hiddenOperations).toBe(2)
     expect(JSON.stringify(model)).not.toContain('resetDatabase')
-    // A document that hides nothing carries no such key at all.
     expect(buildModel(doc()).hiddenOperations).toBeUndefined()
   })
 
   it('counts what a hidden Path Item and a hidden webhook took with them', () => {
     const raw = doc()
-    // Two operations under one Path Item, plus the webhook's single one.
     raw.paths['/pets']['x-apiglow-hide'] = true
     raw.webhooks.petStatus['x-apiglow-hide'] = true
     expect(buildModel(raw).hiddenOperations).toBe(3)
@@ -221,7 +202,6 @@ describe('a hidden operation is gone from everything downstream', () => {
     const navIds = model.groups.flatMap((group) => group.operationIds)
     expect(navIds).not.toContain('resetDatabase')
     expect(navIds).not.toContain('flushCache')
-    // The tag that held only hidden operations goes with them.
     expect(model.groups.map((g) => g.name)).not.toContain('internal')
   })
 })

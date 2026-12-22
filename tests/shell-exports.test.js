@@ -1,9 +1,3 @@
-// The assembly layer between the docs pages and the LLM exports
-// (`src/shell/exports.js`). `llms-full.test.js` proves the concatenation from a
-// `{ title, content }` written by hand; what is proved here is where that
-// `content` comes from — the step that turns a declared page into the body an
-// agent reads, and the one place the two exports could drift from the
-// "Copy page" menu (docs/architecture.md §5.14.2).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScenario } from '../src/scenarios/model.js'
 import { llmsFullExporter, llmsTextExporter } from '../src/shell/exports.js'
@@ -16,8 +10,6 @@ const model = {
   groups: [],
 }
 
-// A body carried by the config needs no network, which is what keeps this file
-// in the pure suite: only the unreachable-page case reaches for `fetch`.
 const inline = (slug, title, content, format) => ({ slug, title, content, format })
 
 afterEach(() => {
@@ -42,8 +34,6 @@ describe('llms-full.txt assembly', () => {
     expect(text).toContain('# Page: Guide')
     expect(text).toContain('# Pagination')
     expect(text).toContain('Use the cursor.')
-    // The authoring metadata is the whole point: it addresses another tool, and
-    // an agent reading it as prose reads a lie about the page's own title.
     expect(text).not.toContain('written for another tool')
     expect(text).not.toContain('draft: true')
   })
@@ -63,8 +53,6 @@ describe('llms-full.txt assembly', () => {
     })()
 
     expect(text).toContain('Reference notes')
-    // Each tag becomes a space, so an inline one leaves its gap behind — the
-    // point is that the markup is gone, not that the prose is reflowed.
     expect(text).toContain('Authored as HTML')
     expect(text).not.toContain('<h1>')
     expect(text).not.toContain('<b>')
@@ -77,8 +65,6 @@ describe('llms-full.txt assembly', () => {
       baseUrl: () => '',
     })()
 
-    // A `---` opens a frontmatter block in Markdown and nothing at all in a
-    // `.txt`: stripping it here would eat the first line of the file.
     expect(text).toContain('---\n2026-08-07  Added /orders.')
   })
 
@@ -113,9 +99,6 @@ describe('llms-full.txt assembly', () => {
   })
 })
 
-// The publishable set (docs/scenario-handoff.md §2): the exports resolve the
-// config's `scenarios[]` themselves, which is the whole reason a reader's own
-// cannot reach them — this layer never opens the store they live in.
 const OPS = [
   {
     id: 'createPet',
@@ -181,8 +164,6 @@ describe('the publishable set', () => {
     expect(index).toContain('## Workflows')
     expect(full).not.toContain('My own experiment')
     expect(index).not.toContain('My own experiment')
-    // Still whole on the reader's side: this is a rule about publication and
-    // nothing else.
     expect(await store.list()).toHaveLength(1)
   })
 
@@ -201,9 +182,6 @@ describe('the publishable set', () => {
     expect(index).toContain('[Onboarding]')
   })
 
-  // §3.2: the recipe link survives the absence of a bake for exactly one case —
-  // an Arazzo document the host already serves, at the address the config
-  // states. Nothing else has a published file to point at.
   it('links the Arazzo file the host already serves, and invents no other', async () => {
     const [, index] = await exportBoth(
       [

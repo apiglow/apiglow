@@ -1,16 +1,7 @@
 import { makeDraft } from './draft.js'
 
-// Postman Collection v2.1 import — the counterpart of `src/export/postman.js`,
-// and the format Insomnia and Bruno also export to, which is why it is the one
-// collection format worth reading.
-//
-// A collection describes MANY requests: everything below flattens the folder
-// tree into one draft per item and lets `match.js` decide what each one is.
-
 const V21_RE = /collection\/v2\.1\.0/
 
-// Folder nesting is unbounded in the format; a collection deep enough to hit
-// this is a collection nobody navigates either (rule 7's spirit).
 const MAX_DEPTH = 12
 
 export function parsePostman(input) {
@@ -22,9 +13,6 @@ export function parsePostman(input) {
   const warnings = []
   const schema = typeof value.info?.schema === 'string' ? value.info.schema : ''
   if (!V21_RE.test(schema)) warnings.push({ code: 'postman-schema-unknown', schema })
-  // Collection variables are the format's environments, and ours are a stored,
-  // user-owned object: creating them silently on an import would be writing
-  // into the reader's workspace without being asked.
   for (const variable of Array.isArray(value.variable) ? value.variable : []) {
     if (variable?.key) warnings.push({ code: 'postman-variable', name: String(variable.key) })
   }
@@ -45,8 +33,6 @@ function collect(items, out, depth) {
 }
 
 function toDraft(item) {
-  // The shorthand form: `request` is the URL string and everything else is a
-  // default.
   const request = typeof item.request === 'string' ? { url: item.request } : (item.request ?? {})
   const draft = makeDraft({
     name: typeof item.name === 'string' ? item.name : null,
@@ -63,9 +49,6 @@ function toDraft(item) {
   return draft
 }
 
-// `url` is either a raw string or the decomposed object. `raw` is authoritative
-// when present — Postman keeps it in sync and it is the only field carrying the
-// `{{variable}}` spellings verbatim.
 function readUrl(url) {
   if (typeof url === 'string') return substitutePathVariables(url, [])
   if (!url || typeof url !== 'object') return ''
@@ -83,10 +66,6 @@ function readUrl(url) {
   return substitutePathVariables(query ? `${base}?${query}` : base, variables)
 }
 
-// Postman writes a path parameter as `:petId` and keeps its value aside. Left
-// in place, the segment would land in the try-it's path field as `:petId` —
-// which is nobody's pet id. Without a value it stays as written: it is still a
-// segment the matcher aligns against `{petId}`.
 function substitutePathVariables(raw, variables) {
   let out = String(raw)
   for (const variable of variables) {
@@ -111,8 +90,6 @@ function readBody(body, draft) {
       .map((row) => ({
         name: String(row.key),
         value: row.type === 'file' ? '' : String(row.value ?? ''),
-        // A file's content lives on the exporting machine: only the name comes
-        // over, exactly as it does for a captured scenario step.
         fileName: row.type === 'file' ? fileName(row.src) : undefined,
       }))
     draft.bodyMode = mode
@@ -124,8 +101,6 @@ function readBody(body, draft) {
     return
   }
   if (mode === 'graphql') {
-    // GraphQL is a JSON body with two well-known keys: rebuilt rather than
-    // dropped, because that is exactly what Postman itself sends.
     draft.body = JSON.stringify({
       query: String(body.graphql?.query ?? ''),
       ...(body.graphql?.variables ? { variables: body.graphql.variables } : {}),
@@ -141,7 +116,6 @@ function fileName(src) {
   return src.split(/[\\/]/).pop()
 }
 
-// Postman stores auth as a list of `{ key, value }` under the type's own name.
 function readAuth(auth, draft) {
   if (!auth || typeof auth !== 'object' || !auth.type) return
   const entries = Object.fromEntries(

@@ -1,30 +1,9 @@
-// The CommonMark fields of a document, read the way this documentation's
-// Markdown renderer reads them — for the rules that judge what a rendered description shows
-// (`markdown-unsafe`, `markdown-links`). No Markdown library: the audit bundle
-// must not carry `marked` (docs/architecture.md §14.8), and the two rules only
-// need to know where raw HTML and link targets sit, and which text is code.
-
-// Every `description` this documentation renders as Markdown, read the way it
-// renders it — each node once, at the place it is written: `ctx.objects`
-// already types every Schema of the source, where `ctx.schemas` (the
-// dereferenced document) reports one brought in by another component — a
-// parameter, a response — once, under the first operation using it. A field is read as a block
-// (`markdownBlock`: paragraphs, code blocks, reference definitions) or inline
-// (`markdownInline`, marked's `parseInline`: none of those — an indented line
-// is text, a fence is a code span, `[label]: url` defines nothing), or both
-// when two views show it. A description shown as plain text (a tag's tooltip,
-// a server's, an External Documentation's label) or not shown at all (a
-// Server Variable's, an Example's, a Path Item's) has nothing stripped and no
-// link: it is not read. → [{ type, dataPath, text, renders: [{ inline, code
-// }] }], `code` the text with its code blanked (`blankCode`). Cached per
-// context: two rules read the same fields.
+// `false`: rendered as a block, `true`: inline. Must match the `markdownBlock` / `markdownInline`
+// calls of the components.
 const RENDERS = {
-  // shell/views.js, api-endpoint-doc.js — a callback's operation is inline.
   Info: [false],
   Operation: [false],
-  // auth-overview.js as a block, an operation's security box inline.
   SecurityScheme: [false, true],
-  // api-endpoint-doc.js, schema-view.js.
   Parameter: [true],
   RequestBody: [true],
   Response: [true],
@@ -39,7 +18,7 @@ export function markdownFields(ctx) {
   if (fields) return fields
   fields = []
   const callbacks = []
-  // A 3.1 Schema `$ref` with siblings is typed twice, Reference and Schema.
+  // From 3.1 a Schema `$ref` with siblings is listed twice, as a Reference and as a Schema.
   const taken = new Set()
   for (const { type, expected, node, dataPath } of ctx.objects) {
     if (type === 'Callback') callbacks.push(`${dataPath}/`)
@@ -66,16 +45,6 @@ export function markdownFields(ctx) {
   return fields
 }
 
-// The text with what a renderer shows verbatim — fenced and indented code
-// blocks, code spans — and HTML comments replaced by spaces, offsets and line
-// breaks kept. A `<script>` between backticks is printed, not stripped, and a
-// link in a code block is no link. Inline (`inline`), there are no blocks: a
-// fence is a code span like any other backtick run, and an indented line is
-// text. As a block, an indented line opens code only where no paragraph is
-// open — after a blank line, a heading, a thematic break or a fence, never
-// under a paragraph's text, which it continues. A paragraph continued inside a
-// list item still reads as code here: erring toward code can only hide a
-// finding, never invent one.
 export function blankCode(text, inline = false) {
   if (inline) return blankInline(text, false)
   const lines = text.split('\n')
@@ -113,15 +82,9 @@ const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/
 const THEMATIC_BREAK = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/
 
-// Code spans and HTML comments, in one left-to-right pass. A backslash escapes
-// a backtick outside code; a code span ends at the next run of exactly as many
-// backticks — as a block (`paragraphs`), never past the paragraph's end (a
-// blank line); inline, anywhere further on.
 function blankInline(text, paragraphs) {
   let out = ''
   let i = 0
-  // The end of the paragraph `i` is in: positions only grow, so the blank line
-  // found for one code span serves every later one before it.
   let paragraphEnd = -1
   const limitFrom = (from) => {
     if (!paragraphs) return text.length
@@ -190,17 +153,10 @@ function indentOf(line) {
   return width
 }
 
-// Raw HTML tags, per CommonMark's grammar (§6.6): an open tag is a name, then
-// attributes — unquoted, single- or double-quoted values — then an optional
-// `/` and `>`. `List<String>` is a tag (and gone once sanitized);
-// `Map<String, Object>` is not, and prints as typed. A backslash before `<`
-// makes it text.
 const OPEN_TAG =
   /<([A-Za-z][A-Za-z0-9-]*)((?:\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*)\s*\/?>/g
 const ATTRIBUTE = /([A-Za-z_:][\w.:-]*)(?:\s*=\s*([^\s"'=<>`]+|'[^']*'|"[^"]*"))?/g
 
-// → [{ name, index, attributes: [{ name, value }] }], open tags in text
-// order. `value` is null for an attribute written without one.
 export function openTags(code) {
   const tags = []
   for (const match of code.matchAll(OPEN_TAG)) {
@@ -224,18 +180,8 @@ function unquote(value) {
   return /^(["']).*\1$/s.test(value) ? value.slice(1, -1) : value
 }
 
-// Link and image targets written in Markdown syntax → [{ target, index, image }],
-// in text order: inline links and images (`[text](target "title")`, the target
-// possibly in angle brackets), autolinks (`<scheme:…>`, which marked turns into
-// an `<a href>` like any link) and — as a block only (`inline` false) — the
-// link reference definitions some reference uses (`[label]: target`). A
-// definition must open its own block — it cannot interrupt a paragraph — and
-// one nothing refers to renders nothing. `[^1]:` is left alone: it is how
-// footnotes are written, whatever CommonMark makes of it.
-//
-// One forward pass: each unescaped `]` closes the last `[` still open — as a
-// block, in its own paragraph — and makes a link when `(target)` follows; a
-// `]` with no `[` open is text.
+// `DEFINITION` skips `[^1]:` on purpose: it is how footnotes are written, though CommonMark reads
+// a definition.
 const INLINE_LINK =
   /\]\(\s*(<[^<>\n]*>|[^\s()<>]*(?:\([^\s()]*\)[^\s()<>]*)*)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/y
 // biome-ignore lint/suspicious/noControlCharactersInRegex: marked's own autolink grammar.
@@ -287,9 +233,6 @@ function stripAngles(target) {
   return target.startsWith('<') && target.endsWith('>') ? target.slice(1, -1) : target
 }
 
-// How often each bracketed text appears, the definition's own label included:
-// a reference (`[text][label]`, `[label][]`, `[label]`) is a second one. An
-// inline link's text (`[label](…)`) refers to no definition.
 function bracketLabels(code) {
   const counts = new Map()
   for (const [, label] of code.matchAll(/\[([^[\]\n]+)\](?!\()/g)) {
@@ -311,9 +254,6 @@ function opensBlock(code, index) {
 
 const DEFINITION_LINE = /^ {0,3}\[[^\]]+\]:/
 
-// A target that resolves against wherever the text is rendered: no scheme, not
-// protocol-relative (`//host` names its host), not a lone fragment (a jump
-// within the rendered page) and not empty (the page itself).
 export function isRelativeTarget(target) {
   const value = target.trim()
   if (!value || value.startsWith('#') || value.startsWith('//')) return false

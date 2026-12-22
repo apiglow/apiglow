@@ -8,29 +8,17 @@ import { methodBadgeClass } from './method-colors.js'
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
 
-// Bounds the DOM, not the search: the counter shows the real total.
 const RENDER_LIMIT = 20
 
-// The palette moves a highlight through a list its input never leaves, so the
-// active result is a CSS class and nothing else — a screen reader hears silence
-// while arrowing, and Enter then opens something never named. The ARIA 1.2
-// combobox pattern is what closes that: `aria-activedescendant` is a reference,
-// so both ends need a stable id.
 const LIST_ID = 'apidoc-search-results'
 const optionId = (index) => `${LIST_ID}-${index}`
 
-// Which kinds wear a word instead of a method badge. Listed rather than
-// derived by excluding the operation kinds: a kind added later gets no badge
-// and is noticed, where a negative test would silently label it "Documentation".
 const RESULT_BADGE = {
   page: 'search.page',
   'page-section': 'search.page',
   scenario: 'search.scenario',
 }
 
-// Scope chips over the index's kinds. A chip only exists when the index holds
-// entries of its kind — an installation with no scenarios gets no dead filter
-// — and the row only exists when there are at least two of them to tell apart.
 const SCOPES = [
   { key: 'all', label: 'search.scope.all', types: null },
   { key: 'reference', label: 'search.scope.reference', types: ['op', 'webhook'] },
@@ -42,10 +30,6 @@ export function searchShortcutLabel() {
   return IS_MAC ? '⌘ K' : 'Ctrl K'
 }
 
-// The one way into the palette that isn't the keyboard, wherever it appears:
-// drawer, header, dead-end page. Three hand-built copies drifted on exactly the
-// parts that must not (rule 15) — the accessible name and the shortcut hint —
-// so callers now supply only the dressing.
 export function searchTrigger(onOpen, className) {
   const trigger = el(
     'button',
@@ -59,8 +43,6 @@ export function searchTrigger(onOpen, className) {
   return trigger
 }
 
-// Search palette (Cmd/Ctrl+K): queries the pure index from src/search/ and
-// navigates via the hash router. Results are real links (copyable).
 class SearchPalette extends HTMLElement {
   #entries = []
   #dialog = null
@@ -73,13 +55,8 @@ class SearchPalette extends HTMLElement {
 
   set index(entries) {
     this.#entries = entries ?? []
-    // A new index invalidates the narrowing shortcut: the last match set was
-    // computed over entries that may no longer exist.
     this.#lastQuery = null
     this.#lastMatches = null
-    // The content index lands after the palette may already be open (§6): the
-    // results in front of the user are the ones that have to grow — and the
-    // chip row with them, if the late entries brought a new kind.
     if (this.#dialog?.open) {
       this.#renderScopes()
       this.#renderResults()
@@ -87,7 +64,6 @@ class SearchPalette extends HTMLElement {
   }
 
   open() {
-    // showModal throws if the dialog is already open (repeated Cmd+K).
     if (this.#dialog.open) {
       this.#input.select()
       return
@@ -115,9 +91,6 @@ class SearchPalette extends HTMLElement {
     })
     this.#input.addEventListener('keydown', (event) => this.#onKeydown(event))
 
-    // Radio inputs, not buttons: one Tab stop for the whole row, arrows moving
-    // within it — the radio group's native keyboard model is exactly the
-    // chips' (rule 15), so nothing is wired by hand.
     this.#scopeRow = el('div', 'tabs tabs-box tabs-xs mx-4 mb-2 w-fit max-w-full overflow-x-auto')
     this.#scopeRow.setAttribute('role', 'radiogroup')
     this.#scopeRow.setAttribute('aria-label', t('search.scopeLabel'))
@@ -171,9 +144,7 @@ class SearchPalette extends HTMLElement {
       const result = this.#results[this.#active]
       if (result) this.#go(result)
     } else if (event.key === 'Escape') {
-      // `type=search`: Chrome and Safari spend the first Escape emptying the
-      // field, so a reader who typed anything had to press it twice — while
-      // the palette's own legend, and the About dialog, promise one.
+      // Chrome and Safari spend the first Escape of a `type=search` field on emptying it.
       event.preventDefault()
       this.#dialog.close()
     }
@@ -198,7 +169,6 @@ class SearchPalette extends HTMLElement {
         chip.type = 'radio'
         chip.name = 'search-scope'
         chip.value = scope.key
-        // The visible label too: daisyUI's input tabs render it from here.
         chip.setAttribute('aria-label', t(scope.label))
         chip.checked = scope.key === this.#scope
         return chip
@@ -206,12 +176,6 @@ class SearchPalette extends HTMLElement {
     )
   }
 
-  // The previous query and the entries it matched, per scope: when a
-  // keystroke merely EXTENDS the query, only those entries can still match
-  // (every token of the shorter query stays required), so the scan shrinks
-  // from the whole index to the last result set — the difference between a
-  // keystroke over 1200 operations and one over the dozens still standing.
-  // Scoring reruns in full either way: ranking never depends on the shortcut.
   #lastQuery = null
   #lastScope = null
   #lastMatches = null
@@ -248,9 +212,6 @@ class SearchPalette extends HTMLElement {
         el('p', 'px-3 py-6 text-sm text-subtle', text(t('search.noResults'))),
       )
       this.#collapse()
-      // The count and the empty state are rebuilt whole on every keystroke,
-      // and an inserted node is not a mutation: without the shared region,
-      // typing into the palette is silent.
       announce(t('search.noResults'))
       return
     }
@@ -262,16 +223,11 @@ class SearchPalette extends HTMLElement {
     list.id = LIST_ID
     list.setAttribute('role', 'listbox')
     list.setAttribute('aria-label', t('search.results'))
-    // Group headers ride the RANKED order: a header opens whenever the label
-    // changes, it never re-sorts. Clustering by group would trade the ranking
-    // for tidiness — and the top result must stay the top result.
     let lastGroup = null
     this.#results.forEach((result, i) => {
       const groupLabel = resultGroupLabel(result)
       if (groupLabel !== lastGroup) {
         lastGroup = groupLabel
-        // A listbox owns options and nothing else: the header is a sighted
-        // reader's landmark, and every option already names its own kind.
         const header = el('li', 'menu-title text-label uppercase', text(groupLabel))
         header.setAttribute('role', 'presentation')
         list.append(header)
@@ -289,8 +245,6 @@ class SearchPalette extends HTMLElement {
           ),
         )
       } else if (result.type === 'page-section' && result.group) {
-        // The page the section belongs to — the header above says the zone,
-        // the crumb says the page.
         lines.push(el('span', 'truncate text-xs text-subtle', text(result.group)))
       }
       if (result.matchedProperties.length) {
@@ -313,7 +267,6 @@ class SearchPalette extends HTMLElement {
       link.setAttribute('role', 'option')
       link.dataset.resultId = result.id
       link.dataset.index = String(i)
-      // Navigation is carried by the href; only the dialog is closed.
       link.addEventListener('click', () => this.#dialog.close())
       link.addEventListener('mouseenter', () => {
         this.#active = i
@@ -324,19 +277,13 @@ class SearchPalette extends HTMLElement {
       list.append(row)
     })
     this.#resultsBox.replaceChildren(count, list)
-    // A fresh list starts at the top with the top result active — but not
-    // via `scrollIntoView`, which has to READ layout first: that forced
-    // reflow on every keystroke was most of the palette's per-key cost, on a
-    // list that was just rebuilt and needs no measuring at all. The reset
-    // rides the next frame, where layout is being computed anyway.
+    // Not `scrollIntoView`: on a list just rebuilt, it forces a reflow at every keystroke.
     requestAnimationFrame(() => {
       this.#resultsBox.scrollTop = 0
     })
     this.#highlight({ scroll: false })
   }
 
-  // `scroll` is the arrow-key case: moving the highlight through a list that
-  // overflows must chase it, and a single keydown can afford the reflow.
   #highlight({ scroll = true } = {}) {
     this.#input.setAttribute('aria-expanded', 'true')
     for (const link of this.#resultsBox.querySelectorAll('a[data-index]')) {
@@ -349,8 +296,6 @@ class SearchPalette extends HTMLElement {
     }
   }
 
-  // No list, no active option: a stale reference would have the reader hear a
-  // result that is no longer on screen.
   #collapse() {
     this.#input.setAttribute('aria-expanded', 'false')
     this.#input.removeAttribute('aria-activedescendant')
@@ -366,8 +311,6 @@ function kbdHint(keys, label) {
   )
 }
 
-// The heading a run of results sits under: the nav's own section names, so the
-// palette and the nav agree on where a result lives.
 function resultGroupLabel(result) {
   if (result.type === 'op') return result.group ?? t('nav.otherGroup')
   if (result.type === 'webhook') return t('nav.webhooksSection')
@@ -375,10 +318,6 @@ function resultGroupLabel(result) {
   return t('nav.pagesSection')
 }
 
-// Every occurrence of a query token wrapped in a <mark> (styled in app.css —
-// the theme's tint, not the browser's highlighter yellow). Overlaps resolve to
-// the earliest match, ties to the longest token; plain Text nodes throughout,
-// so nothing external ever reaches innerHTML (rule 5).
 function highlightTokens(value, tokens) {
   const lower = String(value).toLowerCase()
   const nodes = []
@@ -403,8 +342,6 @@ function highlightTokens(value, tokens) {
   return nodes.length ? nodes : [text(value)]
 }
 
-// 'op' and 'webhook' share the #/op/{id} route; page and scenario have their
-// own, and a page section deep-links to its heading.
 function resultHash(result) {
   if (result.type === 'page-section') return pageHash(result.slug, result.anchor)
   if (result.type === 'page') return pageHash(result.id)

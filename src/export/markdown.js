@@ -1,9 +1,5 @@
 import { redactEntry } from './redact.js'
 
-// Shareable Markdown export (docs/architecture.md §5.7): request + response + context,
-// designed to be pasted as-is into a GitHub issue. Pure function, tested by
-// snapshot.
-
 function headerLines(headers) {
   const entries = Array.isArray(headers) ? headers : Object.entries(headers ?? {})
   return entries.map(([name, value]) => `${name}: ${value}`).join('\n')

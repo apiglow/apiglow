@@ -2,18 +2,6 @@ import { placeOf } from '../locate.js'
 import { objectLabel } from '../openapi-objects.js'
 import { internalTarget } from '../ref-pointer.js'
 
-// A `$ref` whose target is another kind of object than the place it stands in:
-// a Schema where a Parameter belongs, a `components/parameters` entry used as a
-// response Header (a Header has no `name` nor `in`), a Response where a Request
-// Body belongs. The loader substitutes whatever it finds, so this documentation
-// renders the target read as the wrong object — a parameter with no name, a
-// body described by a status line — and validators reject the document.
-//
-// The target's kind is the one the typed walk gave the node at that pointer —
-// where it is declared, components or not; a target that is itself a `$ref`
-// stands for what it expects. A target the walk did not type (another file, an
-// extension, a payload) gets no verdict. A Path Item's `$ref` must reach a Path
-// Item. One check per mismatch; a `$ref` that leads nowhere is `ref-resolves`'.
 export const refTargetKind = {
   id: 'ref-target-kind',
   category: 'correctness',

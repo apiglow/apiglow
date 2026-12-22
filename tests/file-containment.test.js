@@ -8,13 +8,6 @@ import { decodeShareState, encodeShareState } from '../src/export/share.js'
 import { buildRequest } from '../src/openapi/request-builder.js'
 import { historyEntry } from '../src/openapi/send.js'
 
-// Invariant 13: a picked file's CONTENTS never leave the tab. The exports and
-// the share link are safe by construction — they only ever receive what
-// `buildRequest` returns — and until now nothing asserted the construction.
-// This file guards the choke point itself: hand a real File to the builder and
-// prove that what comes out, and everything fed from it, carries a descriptor
-// and never the bytes.
-
 const bytes = 'PNG-CONTENT-THAT-MUST-NEVER-TRAVEL'
 const picked = () => new File([bytes], 'cat.png', { type: 'image/png' })
 
@@ -26,8 +19,6 @@ const op = {
   requestBody: { required: true, contents: [{ mediaType: 'image/png' }] },
 }
 
-// Anything holding bytes rather than describing them: a Blob/File, an
-// ArrayBuffer, a typed array, or a string carrying the content itself.
 function findContentLeak(value, path = '$') {
   if (value == null) return null
   if (typeof value === 'string') return value.includes(bytes) ? path : null
@@ -55,7 +46,6 @@ describe('a picked file never leaves the tab', () => {
       op,
       baseUrl: 'https://api.test/v1',
       pathValues: { petId: '42' },
-      // What the editor hands over: the picker's metadata, never the File.
       file: picked(),
       kind: 'binary',
       mediaType: 'image/png',
@@ -76,7 +66,6 @@ describe('a picked file never leaves the tab', () => {
       type: 'image/png',
     })
     expect(findContentLeak(entry)).toBeNull()
-    // The display line names the file; it does not carry it.
     expect(entry.request.body).toBe(`@cat.png (${bytes.length} B, image/png)`)
   })
 
@@ -92,15 +81,11 @@ describe('a picked file never leaves the tab', () => {
     }
     for (const [name, output] of Object.entries(generated)) {
       expect([name, findContentLeak(output)]).toEqual([name, null])
-      // Each one still says a file was sent — containment is not silence.
       expect(JSON.stringify(output)).toContain('cat.png')
     }
   })
 
   it('is dropped entirely from a share link', () => {
-    // The panel refuses to serialize a file body (`shareUrl()`): the content
-    // only ever existed in this tab, so a link that claimed to carry it would
-    // reopen as something else.
     const encoded = encodeShareState({
       path: { petId: '42' },
       query: {},

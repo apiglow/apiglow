@@ -5,14 +5,6 @@ import { flowLabel, platformNotes, schemeLocation, schemeTypeLabel } from './aut
 import { el, text } from './dom.js'
 import { markdownBlock } from './markdown.js'
 
-// Home panel for auth schemes: what the endpoint doc only shows
-// for the current operation (accepted types, where the credential goes, which
-// variable carries it, OAuth flows and scopes) is summarized here for the whole
-// API. The long detail lives behind a collapse — an OAuth2 scheme with fifteen
-// scopes would otherwise flood the home page.
-
-// Beyond this amount of description, a scheme's detail stays collapsed even
-// if it's alone: the home page must fit in one screen.
 const SHORT_DESCRIPTION = 240
 
 function urlRow(labelKey, value) {
@@ -60,8 +52,6 @@ function flowBlock(flow) {
   )
 }
 
-// Detailed body of a scheme, or null if it has nothing more to say than its
-// identity line — in that case the line isn't made collapsible at all.
 function schemeDetail(scheme) {
   const parts = []
   const description = markdownBlock(scheme.description)
@@ -121,12 +111,8 @@ function schemeBlock(scheme, { open }) {
   return details
 }
 
-// `schemes`: model.securitySchemes (all declared schemas, not only
-// those of one operation). Returns null with no scheme — no empty panel.
 export function securitySchemesCard(schemes) {
   if (!schemes?.length) return null
-  // A single scheme with little to say: might as well open it, the panel fits anyway
-  // in a few lines. As soon as there's volume, everything starts collapsed.
   const only = schemes.length === 1 ? schemes[0] : null
   const open =
     Boolean(only) &&

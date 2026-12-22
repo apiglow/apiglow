@@ -1,5 +1,3 @@
-// Side nav, Cmd+K search palette, hash deep-linking (docs/architecture.md §5.2,
-// deep links restore state) and embedded Markdown pages (§5.8).
 import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import {
@@ -22,7 +20,6 @@ test('nav groups mirror the schema tags, with endpoint counts', async ({ page })
   await expect(pets.locator('summary')).toContainText('Pets')
   await expect(pets.locator('summary')).toContainText('3')
   await expect(page.locator('api-nav details[data-group="Orders"] summary')).toContainText('3')
-  // The tag's description is carried over as the group's tooltip.
   await expect(pets.locator('summary')).toHaveAttribute('title', 'Everything about pets')
   await expect(
     page.locator('api-nav li.menu-title').filter({ hasText: 'Documentation' }),
@@ -35,24 +32,19 @@ test('clicking an endpoint renders its doc and updates the hash', async ({ page 
   await clickNavOp(page, 'listPets')
   await expect(page.locator('main h1')).toHaveText('List all pets')
   expect(new URL(page.url()).hash).toBe('#/op/listPets')
-  // stacked parameter rows + responses by status with a switcher
   await expect(page.locator('#params .api-param-row', { hasText: 'status' })).toBeVisible()
   await expect(page.locator('section#responses [role="tab"]')).toHaveCount(2)
-  // sanitized Markdown description: the **status** in the description is rendered as <strong>
   await expect(page.locator('main strong', { hasText: 'status' })).toBeVisible()
 })
 
 test('the request reads as one form, the response as a read-only block', async ({ page }) => {
   await gotoApp(page, '#/op/listPets')
   const request = page.locator('section#request')
-  // Where a parameter goes is a tag on its row, not a section of its own.
   await expect(request.locator('.api-param-row', { hasText: 'status' })).toContainText('query')
-  // The form is tinted with the method's color.
   await expect(request.locator('.bg-info\\/8').first()).toBeVisible()
 
   await clickNavOp(page, 'getPet')
   const response = page.locator('section#responses')
-  // No field on the response side: the declared example fills the value cell.
   const name = response.locator('.api-schema-row', { has: page.locator('code:text-is("name")') })
   await expect(name).toContainText('"Rex"')
   await expect(response.locator('input, select')).toHaveCount(0)
@@ -73,7 +65,6 @@ test('Ctrl+K opens the search palette; Enter navigates to the selected result', 
   await expect(page.locator('search-palette .modal-box')).not.toBeVisible()
   await expect(page.locator('main h1')).toHaveText('List orders')
   expect(new URL(page.url()).hash).toBe('#/op/listOrders')
-  // The nav follows the selection: group open, active entry visible.
   await openDrawerIfMobile(page)
   const navLink = page.locator('api-nav a[data-op-id="listOrders"]')
   await expect(navLink).toBeVisible()
@@ -81,10 +72,6 @@ test('Ctrl+K opens the search palette; Enter navigates to the selected result', 
   await expect(navLink).toBeInViewport()
 })
 
-// The palette's own legend, and the About dialog, promise one Escape. The
-// field is an `input[type=search]`, and Chrome and Safari spend the first
-// Escape emptying it — so the close is handled rather than left to the
-// browser, and a typed query is what the regression needs.
 test('Escape closes the palette on the first press, query typed or not', async ({ page }) => {
   await gotoApp(page)
   await openDrawerIfMobile(page)
@@ -101,13 +88,10 @@ test('palette searches schema property names and markdown page titles', async ({
   await gotoApp(page)
   await openSearch(page)
   const input = page.locator('search-palette input[type="search"]')
-  // "quantity" only appears in the Order schema, the listOrders and createOrder responses
   await input.fill('quantity')
   const hit = page.locator('search-palette a[data-result-id="listOrders"]')
   await expect(hit).toBeVisible()
   await expect(hit).toContainText('quantity')
-  // The group is the heading a run of results sits under (same label as the
-  // nav section), no longer a column repeated on every row.
   await expect(page.locator('search-palette li.menu-title', { hasText: 'Orders' })).toBeVisible()
   await expect(page.locator('search-palette')).toContainText('2 result(s)')
   await input.fill('getting started')
@@ -120,7 +104,6 @@ test('scope chips narrow the results to one kind', async ({ page }) => {
   await gotoApp(page)
   await page.keyboard.press('Control+k')
   const input = page.locator('search-palette input[type="search"]')
-  // "get" lives in both zones: the getPet operation and the Getting started page.
   await input.fill('get')
   await expect(page.locator('search-palette a[data-result-id="getPet"]')).toBeVisible()
   await expect(page.locator('search-palette a[data-result-id="getting-started"]')).toBeVisible()
@@ -133,8 +116,6 @@ test('scope chips narrow the results to one kind', async ({ page }) => {
   await expect(page.locator('search-palette a[data-result-id="getPet"]')).toBeVisible()
   await expect(page.locator('search-palette a[data-result-id="getting-started"]')).toHaveCount(0)
 
-  // The keyboard contract survives the filter: arrows and Enter still work
-  // from the input, and the scope kept only reference results to land on.
   await input.focus()
   await input.press('ArrowDown')
   await input.press('Enter')
@@ -146,7 +127,6 @@ test('the query is highlighted inside the results', async ({ page }) => {
   await page.keyboard.press('Control+k')
   await page.locator('search-palette input[type="search"]').fill('orders')
   const hit = page.locator('search-palette a[data-result-id="listOrders"]')
-  // Twice: once in the title, once in the path.
   await expect(hit.locator('mark').first()).toContainText(/orders/i)
 })
 
@@ -185,7 +165,6 @@ test('markdown page renders sanitized with heading anchors and highlighted code'
   await page.locator('api-nav a[data-page-slug="getting-started"]').click()
   const content = page.locator('.md-content')
   await expect(content.locator('h1')).toContainText('Getting started')
-  // heading anchor: slugified id + ¶ link to the page route
   const anchor = content.locator('h2#authentication a.md-anchor')
   await expect(anchor).toHaveAttribute('href', '#/page/getting-started/authentication')
   await expect(content.locator('pre code.hljs').first()).toBeVisible()
@@ -201,8 +180,6 @@ test('the nav collapse button folds every open group at once', async ({ page }) 
   await openDrawerIfMobile(page)
   const pets = page.locator('api-nav details[data-group="Pets"]')
   const orders = page.locator('api-nav details[data-group="Orders"]')
-  // The landing unfolds the first reference group on its own; opening a
-  // second one puts two groups under the collapse button's jurisdiction.
   await expect(pets.locator('a[data-op-id="listPets"]')).toBeVisible()
   await orders.locator('summary').click()
   await expect(orders).toHaveAttribute('open', '')
@@ -211,10 +188,6 @@ test('the nav collapse button folds every open group at once', async ({ page }) 
   await expect(orders).not.toHaveAttribute('open', '')
 })
 
-// A share link is the one export that has to work in someone else's browser:
-// serialized in this tab, opened in a context that shares nothing with it — no
-// storage, no in-memory panel state. Building a link and reopening it in the
-// same page never proved that.
 test('a shared request survives leaving the tab, field for field', async ({ page, browser }) => {
   await gotoApp(page, '#/op/listPets')
   await panelField(page, 'status').selectOption('sold')
@@ -228,7 +201,6 @@ test('a shared request survives leaving the tab, field for field', async ({ page
   const shared = await clipboardText(page)
   expect(shared).toContain('?req=')
 
-  // Fresh context: another browser profile, as far as the app is concerned.
   const other = await browser.newContext()
   const guest = await other.newPage()
   await guest.goto(shared)
@@ -246,8 +218,6 @@ test('a shared request survives leaving the tab, field for field', async ({ page
   await other.close()
 })
 
-// The router owns the hash: left to the browser, `#responses` would parse as an
-// unknown route and drop the reader on the home page.
 test('a #name link in a description stays on the page and moves to that id', async ({ page }) => {
   const schema = JSON.parse(
     readFileSync(new URL('./fixtures/e2e-api.json', import.meta.url), 'utf8'),
@@ -266,8 +236,6 @@ test('a #name link in a description stays on the page and moves to that id', asy
   expect(await page.evaluate(() => location.hash)).toBe(hash)
   await expect(heading).toHaveText(title)
 
-  // Keyboard activation is the same click. Below lg, the sheet `clickInDoc`
-  // brought back makes the doc `inert`: nothing in it takes focus until it closes.
   await closeMobilePanels(page)
   await page.locator('main a', { hasText: 'the responses' }).focus()
   await page.keyboard.press('Enter')

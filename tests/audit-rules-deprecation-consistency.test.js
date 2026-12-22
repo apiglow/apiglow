@@ -12,8 +12,6 @@ import { auditContext, doc, okResponse } from './audit-context.js'
 
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// A document with `$ref`s, audited as the loader hands it over: the source as
-// written, the document dereferenced.
 const runWithRefs = (rule, raw) =>
   runRule(rule, auditContext(dereferenceInternal(structuredClone(raw)), { source: raw }))
 
@@ -134,7 +132,6 @@ describe('sunset-before-deprecation', () => {
     })
 
   it('passes a sunset after the deprecation', () => {
-    // @1688169599 is 2023-06-30T23:59:59Z.
     const result = run(
       sunsetBeforeDeprecation,
       pair('@1688169599', 'Sun, 30 Jun 2024 23:59:59 GMT'),

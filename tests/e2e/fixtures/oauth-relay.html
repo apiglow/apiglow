@@ -1,10 +1,4 @@
 <!doctype html>
-<!-- Same-origin hop inserted in the middle of an OAuth round trip, to simulate
-     what a second tab would do while the login is away: change the shared
-     `spec.selected` preference, or drop a stored key outright. On the way back
-     the hash is gone and the preference names another spec, so the pending
-     handshake is the only thing that still knows which spec asked for the
-     token — and the environment it named may no longer exist. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />

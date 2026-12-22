@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readSchemaSnapshot, writeSchemaSnapshot } from '../src/storage/schema-snapshot.js'
 
-// The module opens its own connection per transaction and exposes no listing:
-// counting records means opening the database the same way it does.
 function allRecords() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('apidoc-schema')
@@ -52,7 +50,6 @@ describe('bounded storage', () => {
       await writeSchemaSnapshot(snapshot(`https://api${i}.example.com`, 1000 + i))
     const kept = await allRecords()
     expect(kept).toHaveLength(20)
-    // The five oldest by savedAt are the ones gone.
     expect(kept.map((r) => r.savedAt).sort((a, b) => a - b)[0]).toBe(1005)
     expect(await readSchemaSnapshot('https://api0.example.com')).toBeNull()
     expect(await readSchemaSnapshot('https://api24.example.com')).not.toBeNull()
@@ -69,8 +66,6 @@ describe('bounded storage', () => {
       }),
     )
     expect(warn).toHaveBeenCalled()
-    // Falling back to the older snapshot only costs a stale diff; storing an
-    // unbounded record would cost the user's quota.
     expect((await readSchemaSnapshot(url)).version).toBe('1.0.0')
   })
 })

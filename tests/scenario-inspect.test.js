@@ -195,10 +195,7 @@ describe('variableNameFor', () => {
   })
 
   it('never proposes a name interpolation would reject', () => {
-    // {{…}} only accepts [\w.-]: separators disappear.
     expect(variableNameFor('/a b/c d')).toBe('cD')
-    // The escaped segment is decoded first ("a/b"), the separator becomes
-    // a word break — never a forbidden character.
     expect(variableNameFor('/a~1b')).toBe('aB')
   })
 })

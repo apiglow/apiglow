@@ -82,10 +82,6 @@ describe('MCP server config export', () => {
     expect(ignored.warnings).toContain('overlaysIgnored')
   })
 
-  // An overlay with no URL — inline in the host page, or the reader's own patch
-  // — cannot travel whatever the bridge supports. The bridge that reads
-  // overlays is the one whose config looks complete while missing it, so it
-  // gets the warning too.
   it('warns about overlays no bridge can be pointed at, on every bridge', () => {
     for (const bridge of MCP_BRIDGES) {
       const { warnings } = toMcpConfig({ ...base, localOverlays: true, bridgeId: bridge.id })
@@ -94,8 +90,6 @@ describe('MCP server config export', () => {
     expect(toMcpConfig(base).warnings).not.toContain('overlaysLocal')
   })
 
-  // Hiding lives in the host page, never in the document: the bridge fetches
-  // the URL and turns the curated-out operations into tools.
   it('warns that a bridge will expose the operations this documentation hides', () => {
     expect(toMcpConfig({ ...base, hiddenOperations: 2 }).warnings).toContain('hidden')
     expect(toMcpConfig(base).warnings).not.toContain('hidden')
@@ -129,8 +123,6 @@ describe('MCP registration hand-off', () => {
   })
 
   it('quotes what a shell would otherwise read as its own', () => {
-    // The Tyk bridge passes headers as a JSON argument: unquoted, the braces
-    // and the quotes belong to the shell and the bridge sees a mangled value.
     const tyk = MCP_BRIDGES.find((b) => b.supportsOverlays)
     const { command } = toMcpCommand({
       ...base,
@@ -138,7 +130,6 @@ describe('MCP registration hand-off', () => {
       bridgeId: tyk.id,
     })
     expect(command).toContain(`--headers '{"X-API-Key":"YOUR_API_KEY"}'`)
-    // A URL, a package name and a KEY=VALUE pair need none of it.
     expect(command).toContain('--spec https://api.example.com/openapi.json')
   })
 

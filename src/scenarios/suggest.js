@@ -7,18 +7,7 @@ import {
   variableNameFor,
 } from './inspect.js'
 
-// "Where does this value come from?" (docs/scenarios.md §5.4) — pure functions.
-//
-// The reverse of the extraction gesture: instead of guessing in advance
-// what will be extracted from a step, we start from the gap — a variable
-// that no earlier step produces — and look for who could fill it.
-// Candidates come from observed responses if they exist, from the declared
-// schema otherwise: chaining becomes suggestible even before the first
-// send.
-
 const MAX_SUGGESTIONS = 8
-// Below this score, the name resemblance is nothing more than a random
-// substring coincidence.
 const MIN_SCORE = 40
 
 export function suggestSources(
@@ -46,8 +35,6 @@ export function suggestSources(
 function candidatesFor(step, op, response) {
   const rows = []
   const parsed = response ? parseJsonBody(response) : { ok: false }
-  // An observed response always beats the schema: it knows the keys of a
-  // free-form map and the real length of arrays.
   if (parsed.ok) {
     for (const leaf of responseLeaves(parsed.value).rows) {
       rows.push({
@@ -91,8 +78,6 @@ function candidatesFor(step, op, response) {
       observed: false,
     })
   }
-  // The schema name is what makes `/id` of `Pet` a candidate for
-  // `{{petId}}`: without it, the two names only have "id" in common.
   const schemaName = schema?.schemaName ?? schema?.items?.schemaName ?? null
   return rows.map((row) => ({ ...row, schemaName }))
 }
@@ -109,8 +94,6 @@ function scoreOf(target, candidate) {
   else if (name.endsWith(target) && target.length >= 2) score = 60
   else if (name.length >= 3 && (target.includes(name) || name.includes(target))) score = 40
   if (!score) return 0
-  // An observed value is safer than a promised value, and we rarely chain
-  // an entire object.
   if (candidate.observed) score += 5
   if (candidate.container) score -= 15
   return score

@@ -1,22 +1,8 @@
 import { declaredTypes } from '../schema-keywords.js'
 
-// A `format` that cannot do anything where it is: one the declared type cannot
-// carry (`date-time` on an integer, `int32` on a string — a format describes
-// values of one type and is ignored on the others; `int64` on a string is the
-// exception below), or a known misspelling of a registered format
-// (`datetime`, `date_time`, `e-mail`). Either way
-// validators skip it and code generators fall back to the bare type: a date
-// arrives as a plain string, an int32 as an unbounded number. This
-// documentation shows the format as written next to the type.
-//
-// A format this list does not know is not a finding: the OpenAPI Format
-// Registry is open, and custom formats are legitimate. One check per format
-// that misfires, none otherwise.
-
 const NUMERIC = ['number', 'integer']
-// A 64-bit integer also travels as a string: past 2^53 a JSON number loses
-// digits in JavaScript, so the proto3 JSON mapping (and every Google API)
-// writes `int64` / `uint64` values as strings.
+// `string` is allowed: the proto3 JSON mapping writes 64-bit integers as strings, since
+// JavaScript loses digits past 2^53.
 const INT64 = [...NUMERIC, 'string']
 const FORMAT_TYPES = {
   int8: NUMERIC,
@@ -54,7 +40,6 @@ const FORMAT_TYPES = {
   password: ['string'],
 }
 
-// Misspellings seen in real documents, each with the one format it means.
 const MISSPELLINGS = {
   datetime: 'date-time',
   date_time: 'date-time',

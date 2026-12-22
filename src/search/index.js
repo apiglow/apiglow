@@ -1,14 +1,9 @@
-// Full-text search (Cmd+K palette): in-memory index built once
-// from the normalized model + config pages, queried on every
-// keystroke. Pure module, no DOM dependency.
-
-// Aligned with the render's auto-expansion depth (schema-view): beyond that,
-// fields aren't visible anyway without manual unfolding.
+// Same value as MAX_AUTO_DEPTH in schema-view.js: deeper fields are not visible without
+// unfolding.
 const MAX_DEPTH = 3
 
-// Cuts cycles via the visited-nodes Set, not via the `circular` flag:
-// the latter marks the ENTRY node of a cycle, which still carries its
-// properties — skipping it would index no field of recursive schemas.
+// Do not skip `circular` nodes: the flag marks a cycle's entry node, which still carries its
+// properties.
 function collectProperties(schema, depth, seen, out) {
   if (!schema || depth > MAX_DEPTH || seen.has(schema)) return
   seen.add(schema)
@@ -19,8 +14,6 @@ function collectProperties(schema, depth, seen, out) {
   if (typeof schema.additionalProperties === 'object') {
     collectProperties(schema.additionalProperties, depth + 1, seen, out)
   }
-  // An array is transparent: its items' properties are at the same
-  // conceptual level for whoever is searching for a field name.
   if (schema.items) collectProperties(schema.items, depth, seen, out)
   for (const item of schema.tupleItems ?? []) collectProperties(item, depth, seen, out)
   for (const variant of schema.composite?.variants ?? [])
@@ -50,9 +43,6 @@ function operationEntry(op, group = null) {
     title: op.summary || op.path,
     method: op.method,
     path: op.path,
-    // The section the nav files it under, null for the fallback group — read
-    // from the model's groups rather than re-derived from `op.tags`, which
-    // knows neither a 3.2 label tag nor a tag's display `summary`.
     group,
     primary: [op.summary, op.operationId].filter(Boolean).map((f) => String(f).toLowerCase()),
     secondary: [op.path, op.method].map((f) => String(f).toLowerCase()),
@@ -77,21 +67,14 @@ function pageEntry(page) {
   }
 }
 
-// A section of a docs page (docs/docs-pages.md §6): heading in `primary`,
-// body text in `description` — the existing field weights already rank a
-// heading match above a body match, which is exactly the wanted order.
 function pageSectionEntry(section) {
   const title = section.heading || section.pageTitle
   return {
     type: 'page-section',
-    // Unique across a page's sections, and never used as a route: the hash is
-    // built from `slug` + `anchor`.
     id: `${section.slug}#${section.anchor ?? ''}`,
     slug: section.slug,
     anchor: section.anchor ?? null,
     title,
-    // The page a section belongs to, shown as the crumb under the result: a
-    // heading alone ("Cursors") does not say which guide it is in.
     group: section.pageTitle,
     primary: [title].map((f) => String(f).toLowerCase()),
     secondary: [],
@@ -101,9 +84,6 @@ function pageSectionEntry(section) {
   }
 }
 
-// A scenario is indexed on its name, its description and its step
-// labels (§5.1). Config scenarios not yet loaded only have their
-// declared title: the index is rebuilt when the rest arrives.
 function scenarioEntry(scenario) {
   const title = scenario.title ?? scenario.id
   return {
@@ -119,12 +99,7 @@ function scenarioEntry(scenario) {
   }
 }
 
-// `sections` arrives late and empty at first: the content index is built on
-// the palette's first open (§6), so a session that never searches never
-// fetches a page it did not display.
 export function buildSearchIndex(model, pages = [], scenarios = [], sections = []) {
-  // The first group an operation appears in, exactly as the nav files it: a
-  // multi-tag operation has one position, the first one encountered.
   const groupOf = new Map()
   for (const group of model.groups) {
     for (const id of group.operationIds) {
@@ -136,25 +111,16 @@ export function buildSearchIndex(model, pages = [], scenarios = [], sections = [
     ...sections.map(pageSectionEntry),
     ...scenarios.map(scenarioEntry),
     ...model.operations.map((op) => operationEntry(op, groupOf.get(op.id) ?? null)),
-    // Same indexing as an operation (the webhook has its shape), distinct
-    // type for the group label in the palette.
     ...(model.webhooks ?? []).map((webhook) => ({ ...operationEntry(webhook), type: 'webhook' })),
   ]
 }
 
-// Weight per field: a match in the name (summary/operationId/page title)
-// is worth more than a match in the path or method, which is worth more than a
-// property name, which is worth more than a description word.
 const SCORE_PRIMARY_PREFIX = 120
 const SCORE_PRIMARY = 100
 const SCORE_SECONDARY = 70
 const SCORE_PROPERTY = 40
 const SCORE_DESCRIPTION = 15
 
-// Space-separated tokens, all required (AND). Returns entries ranked
-// by descending score, with the property names that justified the match
-// (only when the token didn't already match a primary field — no point
-// explaining an obvious result).
 export function searchIndex(entries, query, limit = 20) {
   const tokens = String(query ?? '')
     .toLowerCase()
@@ -189,9 +155,6 @@ export function searchIndex(entries, query, limit = 20) {
     }
     if (!allTokensMatch) continue
     results.push({
-      // The index entry that produced this result. What the palette's
-      // incremental narrowing feeds back as the next keystroke's pool: with
-      // AND semantics, extending the query can only shrink the match set.
       entry,
       type: entry.type,
       id: entry.id,
@@ -199,7 +162,6 @@ export function searchIndex(entries, query, limit = 20) {
       method: entry.method,
       path: entry.path,
       group: entry.group,
-      // Docs sections only: the page they live in and the heading to land on.
       slug: entry.slug,
       anchor: entry.anchor,
       score,

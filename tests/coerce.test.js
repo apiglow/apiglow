@@ -43,7 +43,6 @@ describe('coerceValue', () => {
 
   it('resolves a numeric oneOf — the case that used to come out as a string', () => {
     expect(coerceValue('20.51', oneOf(num({ format: 'float' }), int()))).toBe(20.51)
-    // Integer on both sides: the integer variant wins, same JSON value either way.
     expect(coerceValue('20', oneOf(num(), int()))).toBe(20)
   })
 
@@ -51,7 +50,6 @@ describe('coerceValue', () => {
     expect(coerceValue('abc', str())).toBe('abc')
     expect(coerceValue(20.51, num())).toBe(20.51)
     expect(coerceValue(null, str({ nullable: true }))).toBeNull()
-    // String accepted by the schema: no conversion, even if it's numeric-looking.
     expect(
       coerceValue('20', { kind: 'primitive', type: 'string', types: ['string', 'number'] }),
     ).toBe('20')
@@ -61,16 +59,13 @@ describe('coerceValue', () => {
     expect(coerceValue('twelve', int())).toBe('twelve')
     expect(coerceValue('20.51', int())).toBe('20.51')
     expect(coerceValue('', num())).toBe('')
-    // An environment template is only resolved at send time.
     expect(coerceValue('{{amount}}', num())).toBe('{{amount}}')
-    // No declared type: nothing to enforce.
     expect(coerceValue('20', { kind: 'any' })).toBe('20')
   })
 
   it('matches the enum value, including its original type', () => {
     expect(coerceValue('2', int({ enum: [1, 2, 3] }))).toBe(2)
     expect(coerceValue('null', str({ enum: ['a', null] }))).toBeNull()
-    // Out of the list: the field accepts free text (templates), we don't invent anything.
     expect(coerceValue('4', int({ enum: [1, 2, 3] }))).toBe(4)
     expect(coerceValue('{{choice}}', str({ enum: ['a', 'b'] }))).toBe('{{choice}}')
   })
@@ -162,8 +157,6 @@ describe('coerceDeep', () => {
   })
 })
 
-// The real-world case that motivated this pass: a vendor API declares `example: "20.51"`
-// on a `oneOf: [number(float), integer]` and then rejects the string at send time.
 describe('end to end from a raw OpenAPI schema', () => {
   const raw = {
     type: 'object',

@@ -16,9 +16,6 @@ import { isSpdxExpression } from '../src/audit/spdx.js'
 import { uriForm } from '../src/audit/rules/uri-form.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The document-object rules of docs/audit.md §4.1 (structure): what the
-// specification says the objects themselves hold.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 const paths = (result) => result.findings.map((finding) => finding.dataPath)
 
@@ -118,8 +115,6 @@ describe('exclusive-fields', () => {
       '/components/examples/Literal/value',
       '/components/links/Next/operationId',
     ])
-    // 3.0 has no SPDX identifier and no dataValue / serializedValue: those are
-    // version-construct's.
     expect(paths(run(exclusiveFields, document('3.0.3')))).toEqual([
       '/paths/~1pets/get/parameters/0/examples',
       '/components/examples/Both/externalValue',

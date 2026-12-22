@@ -7,21 +7,15 @@ import {
   selectEnv,
 } from './helpers.js'
 
-// docs/docs-pages.md — the prose side of the documentation, against the packed
-// bundle. The fixture host page declares every entry kind at once, which is
-// also the point: the three kinds share one ordered array.
 const DOCS_PAGE = '/tests/e2e/fixtures/app-docs.html'
 const MANIFEST_PAGE = '/tests/e2e/fixtures/app-docs-manifest.html'
 const MISSING_MANIFEST_PAGE = '/tests/e2e/fixtures/app-docs-missing.html'
 const INLINE_PAGE = '/tests/e2e/fixtures/app-docs-inline.html'
-// Two specs, so a prose reference has a prefix to carry (§4.4).
 const MULTI_PAGE = '/tests/e2e/fixtures/app-multi.html'
 
 test.describe('docs nav (§2.1)', () => {
   test('renders pages, groups and external links in declaration order', async ({ page }) => {
     await gotoFixture(page, DOCS_PAGE)
-    // Documentation section first, API reference below (two-zone layout). The
-    // first li is the section title, the entries follow in config order.
     const sections = page.locator('api-nav li.menu-title')
     await expect(sections.first()).toHaveText('Documentation')
     await expect(sections.nth(1)).toHaveText('API Reference')
@@ -48,8 +42,6 @@ test.describe('docs nav (§2.1)', () => {
     const closed = page.locator('api-nav details[data-docs-group="closed"]')
     await expect(closed).not.toHaveAttribute('open', /.*/)
     await expect(closed.locator('a[data-page-slug="hidden-guide"]')).toBeHidden()
-    // <summary> is focusable and toggles on Enter — the same disclosure
-    // primitive as the reference tag sections.
     await closed.locator('summary').focus()
     await page.keyboard.press('Enter')
     await expect(closed.locator('a[data-page-slug="hidden-guide"]')).toBeVisible()
@@ -85,24 +77,15 @@ test.describe('docs nav (§2.1)', () => {
     await expect(page.locator('api-nav a[data-page-slug="errors"]')).toHaveClass(/menu-active/)
   })
 
-  // §2.7: `nav: 'bottom'` moves a top-level entry below the whole reference,
-  // where the divider alone separates it — the zone deliberately has no
-  // heading of its own.
   test('nav: bottom closes the nav below the reference', async ({ page }) => {
     await gotoFixture(page, DOCS_PAGE)
     await openDrawerIfMobile(page)
     const items = page.locator('api-nav > div > ul > li')
-    // The two zones bracket everything else: the top one still ends on GitHub
-    // above the reference, the bottom one closes the list after the webhooks.
     await expect(items.nth(5)).toContainText('GitHub')
     const count = await items.count()
     await expect(items.nth(count - 2)).toContainText('Support')
     await expect(items.nth(count - 1)).toContainText('Legal')
-    // No second "Documentation" heading: Documentation, API Reference,
-    // Webhooks — the trailing zone is titleless by design.
     await expect(page.locator('api-nav li.menu-title')).toHaveCount(3)
-    // Groups and external links travel whole, and the group keeps its own
-    // collapse behaviour down there.
     const legal = page.locator('api-nav details[data-docs-group="legal"]')
     await expect(legal.locator('a[data-page-slug="terms"]')).toBeVisible()
     await expect(legal.locator('a[href="https://trust.e2e.test"]')).toBeVisible()
@@ -131,8 +114,6 @@ test.describe('home takeover (§2.4)', () => {
   test('its nav entry points at #/ — one landing URL, not two', async ({ page }) => {
     await gotoFixture(page, DOCS_PAGE)
     await expect(page.locator('api-nav a[data-page-slug="intro"]')).toHaveAttribute('href', '#/')
-    // The slug route still resolves: a deep link written before the takeover
-    // is not a dead link.
     await page.goto(`${DOCS_PAGE}#/page/intro`)
     await expect(page.locator('md-page h1')).toContainText('Introduction')
   })
@@ -142,9 +123,6 @@ test.describe('home takeover (§2.4)', () => {
     await openDrawerIfMobile(page)
     const entry = page.locator('api-nav a[data-overview]')
     await expect(entry).toHaveText('API overview')
-    // Without a glyph the row reads as a second section title and the reader
-    // slides past it — it is the one reference entry with no count or method
-    // badge to anchor it.
     await expect(entry.locator('svg')).toHaveCount(1)
     await entry.click()
     await expect(page).toHaveURL(/#\/overview$/)
@@ -157,7 +135,6 @@ test.describe('home takeover (§2.4)', () => {
     await gotoFixture(page, MANIFEST_PAGE)
     await expect(page.locator('main .stat').first()).toBeVisible()
     await expect(page.locator('api-nav a[data-overview]')).toHaveCount(0)
-    // The route exists all the same, showing the very same view.
     await page.goto(`${MANIFEST_PAGE}#/overview`)
     await expect(page.locator('main .stat').first()).toBeVisible()
   })
@@ -193,12 +170,9 @@ test.describe('markdown enrichments (§4.1–4.3)', () => {
     await expect(callouts.nth(1)).toContainText('Important')
     await expect(callouts.nth(2)).toHaveClass(/alert-error/)
     await expect(callouts.nth(2)).toContainText('Caution')
-    // Static prose, not a live region: no role that would interrupt a reader.
     await expect(page.locator('md-page .alert[role="alert"]')).toHaveCount(0)
-    // The marker itself is consumed, the sentence after it kept.
     await expect(callouts.nth(0)).not.toContainText('[!TIP]')
     await expect(callouts.nth(0)).toContainText('Log the')
-    // The left-accent treatment rides every callout, whatever its type.
     await expect(callouts.nth(0)).toHaveClass(/md-callout/)
   })
 
@@ -208,7 +182,6 @@ test.describe('markdown enrichments (§4.1–4.3)', () => {
     await expect(header).toHaveCount(1)
     await expect(header.locator('.md-code-lang')).toHaveText('bash')
     await expect(header.getByRole('button', { name: 'Copy code' })).toBeVisible()
-    // A tab group already has a bar — its panels get no second one.
     await page.goto(`${DOCS_PAGE}#/page/pagination`)
     await expect(page.locator('md-page [data-code-tabs]')).toHaveCount(2)
     await expect(page.locator('md-page .md-code-header')).toHaveCount(0)
@@ -221,7 +194,6 @@ test.describe('markdown enrichments (§4.1–4.3)', () => {
     const first = groups.first()
     await expect(first.locator('[role="tab"]')).toHaveCount(3)
     await expect(first.locator('[role="tab"]').first()).toHaveText('cURL')
-    // One panel visible at a time.
     await expect(first.locator('pre:visible')).toHaveCount(1)
     await expect(first.locator('pre:visible')).toContainText('curl https://')
   })
@@ -240,11 +212,8 @@ test.describe('markdown enrichments (§4.1–4.3)', () => {
     await gotoFixture(page, `${DOCS_PAGE}#/page/pagination`)
     const groups = page.locator('md-page [data-code-tabs]')
     await groups.first().locator('[role="tab"]', { hasText: 'Python' }).click()
-    // Second group on the same page follows immediately.
     await expect(groups.nth(1).locator('pre:visible')).toContainText('requests.get(')
 
-    // Another page. Its only group has no Python tab, so it stays on its
-    // first one: showing the one snippet there is beats showing none.
     await openDrawerIfMobile(page)
     await page.locator('api-nav a[data-page-slug="errors"]').click()
     await expect(page.locator('md-page h1')).toContainText('Errors')
@@ -299,9 +268,6 @@ test.describe('API references in prose (§4.4)', () => {
   })
 })
 
-// §4.6 — MDX-shaped syntax, our own parser. The Vitest suite owns the parse
-// contract; here the subject is what the reader gets: real links, a real
-// tablist, and a container that never reaches the DOM as a tag.
 test.describe('prose components (§4.6)', () => {
   const COMPONENTS = `${DOCS_PAGE}#/page/components`
 
@@ -312,7 +278,6 @@ test.describe('prose components (§4.6)', () => {
     await expect(cards.nth(0)).toHaveAttribute('href', '#/page/pagination')
     await expect(cards.nth(1)).toHaveAttribute('href', '#/op/createPet')
     await expect(cards.nth(3)).toHaveAttribute('href', 'https://status.e2e.test')
-    // The body under the title is the author's markdown, not an attribute.
     await expect(cards.nth(0).locator('.md-card-body')).toContainText('one page at a time')
     await cards.nth(0).click()
     await expect(page.locator('md-page h1')).toContainText('Pagination')
@@ -346,11 +311,9 @@ test.describe('prose components (§4.6)', () => {
     await expect(steps).toHaveCount(1)
     await expect(steps.locator('> li')).toHaveCount(3)
     await expect(steps.locator('.md-step-title').first()).toHaveText('Install')
-    // A step title is not a heading: it stays out of the table of contents.
     await expect(
       page.locator('md-page nav[aria-label="On this page"] a', { hasText: 'Install' }),
     ).toHaveCount(0)
-    // Full markdown inside a step, interpolation included (§12).
     await expect(steps.locator('> li').nth(0).locator('pre')).toContainText('npm i')
     await expect(steps.locator('> li').nth(1)).toContainText('acme')
   })
@@ -389,11 +352,8 @@ test.describe('prose components (§4.6)', () => {
     page,
   }) => {
     await gotoFixture(page, COMPONENTS)
-    // The documented syntax, rendered as the text it is.
     await expect(page.locator('md-page pre', { hasText: '<Steps>' })).toHaveCount(1)
-    // One grid only: the malformed one produced no token.
     await expect(page.locator('md-page .md-cards')).toHaveCount(1)
-    // The custom tags never reach the DOM, decorated or dropped.
     await expect(page.locator('md-page Cards, md-page Card, md-page Step')).toHaveCount(0)
     await expect(page.locator('md-page')).toContainText('Prose that must survive.')
   })
@@ -416,8 +376,6 @@ test.describe('page chrome (§5)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await gotoFixture(page, `${DOCS_PAGE}#/page/pagination`)
     const links = page.locator('md-page nav[aria-label="On this page"]:visible a[data-toc-id]')
-    // A ToC click names the section outright — even one too close to the
-    // bottom of the page for scrolling to ever bring it to the top.
     await links.nth(1).click()
     await expect(links.nth(1)).toHaveAttribute('aria-current', 'true')
     await expect(links.nth(1)).toHaveClass(/md-toc-active/)
@@ -439,17 +397,12 @@ test.describe('page chrome (§5)', () => {
   test('prev/next follow the flattened nav order, groups included', async ({ page }) => {
     await gotoFixture(page, `${DOCS_PAGE}#/page/pagination`)
     const pager = page.locator('md-page nav[aria-label="Previous and next page"]')
-    // intro → pagination → errors → hidden-guide → guide: a group flattens,
-    // the external links in it are skipped.
     await expect(pager.locator('[data-pager-slug="intro"]')).toHaveText(/Introduction/)
     await expect(pager.locator('[data-pager-slug="errors"]')).toHaveText(/Errors/)
     await pager.locator('[data-pager-slug="errors"]').click()
     await expect(page.locator('md-page h1')).toContainText('Errors')
   })
 
-  // One chain across both zones (§2.7): the pager reads the docs as one
-  // document, in the order the reader sees them — so the last top-zone page
-  // hands over to the first page below the reference.
   test('the chain crosses into the trailing zone', async ({ page }) => {
     await gotoFixture(page, `${DOCS_PAGE}#/page/guide`)
     const pager = page.locator('md-page nav[aria-label="Previous and next page"]')
@@ -475,9 +428,6 @@ test.describe('page chrome (§5)', () => {
   })
 })
 
-// The same hand-off menu as the endpoint doc (docs/architecture.md §5.14.1),
-// over a prose page. The endpoint side is covered in history-export.spec.js —
-// here the subject is what a *page* hands over.
 test.describe('copy page (§5)', () => {
   const openCopyMenu = async (page) => {
     await page.locator('md-page details.dropdown > summary', { hasText: 'Copy page' }).click()
@@ -490,7 +440,6 @@ test.describe('copy page (§5)', () => {
     const md = await clipboardText(page)
     expect(md).toContain('# Pagination')
     expect(md).toContain('> [!NOTE]')
-    // Authoring metadata the render already drops.
     expect(md).not.toContain('draft: true')
   })
 
@@ -509,7 +458,6 @@ test.describe('copy page (§5)', () => {
     await page.getByRole('button', { name: 'View as Markdown' }).click()
     const dialog = page.locator('dialog[data-markdown-source]')
     await expect(dialog).toBeVisible()
-    // Source, not rendered Markdown: the heading marks are part of what is shown.
     await expect(dialog.locator('pre')).toContainText('# Pagination')
     const downloadPromise = page.waitForEvent('download')
     await dialog.getByRole('button', { name: 'Download the file' }).click()
@@ -530,7 +478,6 @@ test.describe('copy page (§5)', () => {
     await openCopyMenu(page)
     await page.getByRole('button', { name: 'Copy as Markdown' }).click()
     const txt = await clipboardText(page)
-    // No heading of its own: the export names itself with the nav title.
     expect(txt).toContain('# Raw changelog')
     expect(txt).toContain('2026-07-15  First public release.')
   })
@@ -541,11 +488,9 @@ test.describe('formats (§4.1)', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await gotoFixture(page, `${DOCS_PAGE}#/page/notes`)
     await expect(page.locator('md-page h1')).toContainText('Reference notes')
-    // Same DOMPurify profile as everything else external (rule 5).
     await expect(page.locator('md-page script')).toHaveCount(0)
     await expect(page.locator('md-page img[onerror]')).toHaveCount(0)
     expect(await page.evaluate(() => window.__docsHtmlXss)).toBeUndefined()
-    // Heading anchors and the ToC apply; markdown-only features do not.
     await expect(page.locator('md-page h2#sanitization')).toHaveCount(1)
     await expect(page.locator('md-page nav[aria-label="On this page"]:visible')).toHaveCount(1)
     await expect(page.locator('md-page .alert')).toHaveCount(0)
@@ -564,7 +509,6 @@ test.describe('formats (§4.1)', () => {
     await expect(pre).toContainText('<b>Not</b> HTML')
     await expect(page.locator('md-page b')).toHaveCount(0)
     await expect(page.locator('md-page nav[aria-label="On this page"]')).toHaveCount(0)
-    // Prev/next still applies: it comes from the nav, not from the file.
     await expect(
       page.locator('md-page nav[aria-label="Previous and next page"] [data-pager-slug="notes"]'),
     ).toHaveCount(1)
@@ -576,8 +520,6 @@ test.describe('changelog kind (§4.5)', () => {
     await gotoFixture(page, `${DOCS_PAGE}#/page/changelog`)
     const content = page.locator('md-page .md-content.md-changelog')
     await expect(content).toHaveCount(1)
-    // The structure the treatment styles: one h2 per release, prose and code
-    // riding along — the snapshot is the contract of the convention.
     await expect(content).toMatchAriaSnapshot(`
       - heading "Changelog" [level=1]
       - heading "1.1.0 — 2026-06-01" [level=2]
@@ -585,7 +527,6 @@ test.describe('changelog kind (§4.5)', () => {
       - heading "1.0.1 — 2026-05-10" [level=2]
       - heading "1.0.0 — 2026-05-01" [level=2]
     `)
-    // The gutter: a continuous line on the container, a dot per release.
     const line = await content.evaluate((el) => getComputedStyle(el, '::before').width)
     expect(line).toBe('1px')
     const dot = await content
@@ -614,7 +555,6 @@ test.describe('feedback row (§5)', () => {
     await expect(row).toContainText('Was this page helpful?')
     await row.locator('[data-feedback-verdict="up"]').click()
     await expect(row).toContainText('Thanks for the feedback!')
-    // One verdict per page view: nothing left to click.
     await expect(row.locator('button')).toHaveCount(0)
     expect(posts).toEqual([{ page: 'errors', verdict: 'up' }])
   })
@@ -639,7 +579,6 @@ test.describe('full-text search (§6)', () => {
   test('a body-text query deep-links to the right section anchor', async ({ page }) => {
     await gotoFixture(page, DOCS_PAGE)
     await page.keyboard.press('Control+k')
-    // "opaque" appears only in a paragraph of the pagination guide.
     await page.locator('search-palette input[type="search"]').fill('opaque')
     const result = page.locator('search-palette a[data-index="0"]')
     await expect(result).toContainText('Cursors')
@@ -673,7 +612,6 @@ test.describe('manifest form (§2.2)', () => {
     await expect(page.locator('api-nav a[data-page-slug="intro"]')).toBeVisible()
     await expect(page.locator('api-nav details[data-docs-group="guides"]')).toBeVisible()
     await page.locator('api-nav a[data-page-slug="pagination"]').click()
-    // The manifest declares "pagination.md", resolved next to the manifest.
     await expect(page.locator('md-page h1')).toContainText('Pagination')
   })
 
@@ -686,11 +624,6 @@ test.describe('manifest form (§2.2)', () => {
   })
 })
 
-// §2.6 — the installation that can serve no file next to index.html: the whole
-// prose side travels in the host page. What the suite really guards is that
-// this is the SAME feature and not a reduced one: the markdown pipeline, the
-// sanitizer, the chrome and the search index all behave as they do on a
-// fetched page.
 test.describe('bodies carried by the host page (§2.6)', () => {
   test('renders the docs zone without fetching a single docs file', async ({ page }) => {
     const requested = []
@@ -699,29 +632,23 @@ test.describe('bodies carried by the host page (§2.6)', () => {
     await openDrawerIfMobile(page)
     await expect(page.locator('api-nav a[data-page-slug="guide"]')).toBeVisible()
     await expect(page.locator('api-nav details[data-docs-group="carried"]')).toBeAttached()
-    // A carried page takes `#/` over like any other (§2.4).
     await expect(page.locator('md-page h1')).toContainText('Carried guide')
     expect(requested.filter((url) => /\/fixtures\/docs\//.test(url))).toEqual([])
-    // A body read from the DOM has no URL: a loader falling back to `page.url`
-    // would fetch the string "undefined" against the host page.
+    // A body read from the DOM has no URL: a loader falling back to `page.url` would fetch
+    // "undefined".
     expect(requested.filter((url) => /(undefined|null)$/.test(url))).toEqual([])
   })
 
   test('runs the full markdown pipeline on a body indented by its own markup', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await gotoFixture(page, `${INLINE_PAGE}#/page/guide`)
-    // The indentation of the <script> in the page is common to every line, so
-    // it goes: what survives is the markdown, not one big code block.
     await expect(page.locator('md-page h1')).toContainText('Carried guide')
     await expect(page.locator('md-page > div > div > pre').first()).toHaveCount(0)
     await expect(page.locator('md-page .alert')).toContainText('Callouts, code tabs')
     await expect(page.locator('md-page [data-code-tabs] [role="tab"]')).toHaveCount(2)
-    // Relative indentation is untouched, so a nested list is still nested.
     await expect(page.locator('md-page li ul li')).toContainText('kept relative')
-    // API references resolve against the model exactly as in a fetched page.
     const link = page.locator('md-page a.apidoc-op-link', { hasText: 'create a pet' })
     await expect(link.locator('.badge')).toHaveText('post')
-    // Chrome applies: headings are anchored, the ToC and the pager are there.
     await expect(page.locator('md-page h2#sending-a-request')).toHaveCount(1)
     await expect(page.locator('md-page nav[aria-label="On this page"]:visible')).toHaveCount(1)
     await expect(
@@ -732,7 +659,6 @@ test.describe('bodies carried by the host page (§2.6)', () => {
   test('takes the format from the script type, sanitizing the html one', async ({ page }) => {
     await gotoFixture(page, `${INLINE_PAGE}#/page/notes`)
     await expect(page.locator('md-page h1')).toContainText('Carried notes')
-    // `type="text/html"` alone chose this pipeline — no `format` in the config.
     await expect(page.locator('md-page h2#sanitization')).toHaveCount(1)
     await expect(page.locator('md-page img[onerror]')).toHaveCount(0)
     expect(await page.evaluate(() => window.__inlineHtmlXss)).toBeUndefined()
@@ -751,8 +677,6 @@ test.describe('bodies carried by the host page (§2.6)', () => {
     await gotoFixture(page, `${INLINE_PAGE}#/page/from-config`)
     await expect(page.locator('md-page h1')).toContainText('Written in the config')
     await expect(page.locator('md-page h2#no-file-involved')).toHaveCount(1)
-    // `format` is the only thing that can say "html" when there is no
-    // extension and no element to read a type from.
     await page.goto(`${INLINE_PAGE}#/page/config-html`)
     await expect(page.locator('md-page h1')).toContainText('HTML in the config')
     await expect(page.locator('md-page code')).toContainText('format')
@@ -774,9 +698,6 @@ test.describe('bodies carried by the host page (§2.6)', () => {
   })
 })
 
-// §12 — the guide reads with the reader's own values. The fixture page holds
-// the three states at once: `baseUrl`/`tenant` resolve, `token` is sensitive,
-// `unknownVar` resolves to nothing.
 const VARS_PAGE = `${DOCS_PAGE}#/page/variables`
 const mdPage = (page) => page.locator('md-page')
 
@@ -787,12 +708,9 @@ test.describe('variable interpolation (§12)', () => {
     await expect(mdPage(page).locator('.md-content > p').first()).toContainText(
       'against https://api.e2e.test/v1, as tenant acme',
     )
-    // A heading is walked like any other text — but its id was assigned
-    // BEFORE, from the source: a deep link cannot depend on the environment.
     const heading = mdPage(page).locator('h2#calling-as-tenant')
     await expect(heading).toContainText('Calling as acme')
     await expect(mdPage(page).locator('pre code')).toContainText('X-Tenant: acme')
-    // The ToC quotes the heading, so it quotes the resolved one.
     await expect(mdPage(page).locator('a[data-toc-id="calling-as-tenant"]').first()).toContainText(
       'Calling as acme',
     )
@@ -804,9 +722,6 @@ test.describe('variable interpolation (§12)', () => {
     await expect(chip).toBeVisible()
     await expect(chip).toContainText('token')
     await expect(chip).toHaveAttribute('aria-label', /value hidden/)
-    // Scoped to the page and not to `page.content()`, which would also read
-    // the fixture's own config block: what is asserted is that the walk never
-    // put the value in the DOM.
     expect(await mdPage(page).innerHTML()).not.toContain('e2e-secret-value')
   })
 
@@ -823,8 +738,6 @@ test.describe('variable interpolation (§12)', () => {
     await gotoFixture(page, VARS_PAGE)
     await mdPage(page).locator('.md-code-header button').first().click()
     const copied = await clipboardText(page)
-    // Runnable: the reader's own base URL and tenant. The secret pastes as the
-    // template it stands for — it was never in the DOM to copy.
     expect(copied).toContain("-H 'X-Tenant: acme'")
     expect(copied).toContain('https://api.e2e.test/v1/pets')
     expect(copied).toContain('Bearer {{token}}')
@@ -835,8 +748,6 @@ test.describe('variable interpolation (§12)', () => {
     await gotoFixture(page, VARS_PAGE)
     await expect(mdPage(page).locator('h2#calling-as-tenant')).toContainText('acme')
     await selectEnv(page, 'other')
-    // The second environment resolves `tenant` differently and declares no
-    // `token` at all: a value becomes another value, a mask becomes a warning.
     await expect(mdPage(page).locator('h2#calling-as-tenant')).toContainText('globex')
     await expect(mdPage(page).locator('.md-content > p').first()).toContainText(
       'against https://other.e2e.test/v1, as tenant globex',
@@ -845,8 +756,6 @@ test.describe('variable interpolation (§12)', () => {
       'data-var-missing',
       '',
     )
-    // Idempotence: the walk runs on the restored render, never on its own
-    // output, so no value is left over from the previous environment.
     expect(await mdPage(page).innerText()).not.toContain('acme')
     await expect(mdPage(page).locator('a[data-toc-id="calling-as-tenant"]').first()).toContainText(
       'Calling as globex',
@@ -858,7 +767,6 @@ test.describe('variable interpolation (§12)', () => {
     const section = mdPage(page).locator('h2#escaping + p')
     await expect(section).toContainText('{{tenant}} in prose')
     await expect(section.locator('code')).toHaveText('{{tenant}}')
-    // The backslash itself is consumed, in both spellings.
     await expect(section).not.toContainText('\\')
   })
 

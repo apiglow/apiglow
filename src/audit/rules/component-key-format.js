@@ -2,13 +2,6 @@ import { placeOf } from '../locate.js'
 import { inVersion, OBJECTS } from '../openapi-objects.js'
 import { pointer } from '../pointer.js'
 
-// A component named with characters the specification does not allow: every
-// map of `components` "MUST use keys that match the regular expression
-// ^[a-zA-Z0-9\.\-_]+$" (OAS 3.x, Components Object). Spaces, slashes, `#`,
-// accents: validators reject the document, a code generator turning the name
-// into a type or a file name fails or mangles it, and every `$ref` to it has
-// to escape what the name should not have held. One check per bad key, in the
-// maps the declared version has: a later one is `version-construct`'s.
 const KEY = /^[a-zA-Z0-9.\-_]+$/
 
 export const componentKeyFormat = {

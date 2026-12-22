@@ -1,5 +1,3 @@
-# Overlay served by URL, in YAML — the form the ecosystem writes them in, and
-# the one that proves the loader parses more than JSON here.
 overlay: 1.0.0
 info:
   title: E2E overlay

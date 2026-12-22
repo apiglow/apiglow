@@ -4,11 +4,6 @@ import { modalDismiss, openModal } from './a11y.js'
 import { el, text } from './dom.js'
 import { methodBadgeClass } from './method-colors.js'
 
-// Local schema changelog (competitive analysis, prio 2): modal listing the
-// operations added / removed / changed since the last snapshot seen on
-// this browser. onFirstOpen: "diff seen" — the shell replaces the
-// stored snapshot there, only once; the modal stays viewable for the whole
-// session.
 class SchemaChangelog extends HTMLElement {
   #dialog = null
   #body = null
@@ -16,8 +11,6 @@ class SchemaChangelog extends HTMLElement {
   #acknowledged = false
   onFirstOpen = null
 
-  // { added, removed, changed, oldVersion, newVersion, since } — lists
-  // of operations { id, method, path, summary } produced by diffOperations.
   set diff(diff) {
     this.#diff = diff
   }
@@ -73,8 +66,6 @@ class SchemaChangelog extends HTMLElement {
       this.#section('changelog.removed', 'status-error', diff.removed, false),
       this.#section('changelog.changed', 'status-warning', diff.changed, true),
     ].filter(Boolean)
-    // Case "version bump without operation change": the badge was
-    // displayed for the version, the modal must explain the absence of lists.
     if (!sections.length) {
       const note = el(
         'div',
@@ -87,8 +78,6 @@ class SchemaChangelog extends HTMLElement {
     this.#body.replaceChildren(el('div', 'flex flex-col gap-2', ...blocks, ...sections))
   }
 
-  // One section per kind of change: colored status badge + list.
-  // Removed operations no longer exist in the doc — no link.
   #section(labelKey, statusClass, ops, linkable) {
     if (!ops.length) return null
     const rows = ops.map((op) => {

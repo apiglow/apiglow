@@ -1,14 +1,5 @@
 import { interpolate } from '../env/interpolate.js'
 
-// Auth mapping (docs/architecture.md §5.4) — pure functions, tested.
-//
-// Convention: the `X` scheme from securitySchemes is set via the environment
-// variable `auth.X` (sensitive by default). Exception for http basic, which
-// derives two variables `auth.X.username` / `auth.X.password`.
-
-// Input fields of a scheme, the single source of the conventional variables:
-// name, nature of the secret (`kind`, translated in the components
-// layer) and default hiding when the variable is created.
 export function credentialFields(scheme) {
   if (scheme.type === 'http' && scheme.scheme === 'basic') {
     return [
@@ -24,9 +15,6 @@ export function suggestedVariables(scheme) {
   return credentialFields(scheme).map((field) => field.name)
 }
 
-// Credential status of a scheme in a given environment: one row per
-// conventional variable, with its resolved value — the caller hides
-// sensitive values when displaying.
 export function credentialsStatus(scheme, variables) {
   return suggestedVariables(scheme).map((name) => {
     const variable = variables[name]
@@ -35,11 +23,6 @@ export function credentialsStatus(scheme, variables) {
   })
 }
 
-// What the browser platform forbids executing for this scheme
-// (docs/openapi-coverage.md §1.1, tier T3). Named limits rather than
-// sentences: the components layer translates them, this layer only knows
-// which construct has no browser equivalent. A scheme can carry several —
-// one OAuth2 scheme may mix a drivable flow and the device one.
 export function platformLimits(scheme) {
   const limits = []
   if (scheme.type === 'mutualTLS') limits.push('mutualTLS')
@@ -48,21 +31,8 @@ export function platformLimits(scheme) {
   return limits
 }
 
-// The security that applies to an operation, read from the raw `security`
-// values (OAS Security Requirement Object) — the one reading the try-it and
-// the audit share. The operation's own list when it has one, `[]` included,
-// else the document's. → { alternatives, declared, anonymous }:
-// - `alternatives`: the requirement objects, one of which is enough; a
-//   malformed entry (`null`, a string) is left out, and a `security` that is
-//   not a list at all counts as absent;
-// - `anonymous`: a caller without credentials gets in — no requirement
-//   applies, or one alternative is empty (`{}`, optional security);
-// - `declared`: the access the operation has was written on purpose — a
-//   non-empty list, or an empty one on the operation itself. A root
-//   `security: []` reads as nothing written: generators and templates emit it
-//   by default, where `[]` on one operation is a decision about that one. A
-//   root `{}` alternative is still a statement (optional authentication).
-// A list holding only malformed entries is neither anonymous nor secured.
+// A root `security: []` does not count as declared, unlike one on the operation: generators emit
+// it by default.
 export function securityRequirements(own, root) {
   const list = Array.isArray(own) ? own : Array.isArray(root) ? root : []
   const alternatives = list.filter(
@@ -75,8 +45,6 @@ export function securityRequirements(own, root) {
   }
 }
 
-// The schemes an operation's credentials form offers, and whether sending
-// none is allowed too (`optional`: an empty `{}` alternative).
 export function applicableSchemes(model, op) {
   const { alternatives } = securityRequirements(op.security, model.security)
   const byName = new Map(model.securitySchemes.map((s) => [s.name, s]))
@@ -96,9 +64,6 @@ export function applicableSchemes(model, op) {
   return { schemes, optional }
 }
 
-// Concrete injection for a chosen scheme: headers/query/cookies to merge
-// into the request. Non-empty `missing` ⇒ the caller blocks the send (never
-// send a literal {{var}}); `used` feeds redaction.
 export function buildAuthInjection(scheme, variables) {
   const out = { headers: {}, query: {}, cookies: {}, missing: [], used: [] }
   const resolve = (template) => {
@@ -116,15 +81,12 @@ export function buildAuthInjection(scheme, variables) {
         if (!out.missing.length) {
           const encoded = `Basic ${btoa(`${username}:${password}`)}`
           out.headers.Authorization = encoded
-          // The encoded form is still a secret: synthetic entry so that
-          // redaction also covers the assembled header.
+          // The encoded pair is a secret too: listed so that redaction covers the header.
           out.used.push({ name: `auth.${scheme.name}`, value: encoded, sensitive: true })
         }
       } else {
         const token = resolve(`{{auth.${scheme.name}}}`)
         if (!out.missing.length) {
-          // 'bearer' → standard prefix; other exotic http schemes:
-          // informal prefix modeled on the scheme's name.
           const prefix = !scheme.scheme || scheme.scheme === 'bearer' ? 'Bearer' : scheme.scheme
           out.headers.Authorization = `${prefix} ${token}`
         }
@@ -142,14 +104,11 @@ export function buildAuthInjection(scheme, variables) {
     }
     case 'oauth2':
     case 'openIdConnect': {
-      // No OAuth flow in the MVP (docs/architecture.md §5.4): the variable holds a token
-      // obtained elsewhere and pasted in by hand.
       const token = resolve(`{{auth.${scheme.name}}}`)
       if (!out.missing.length) out.headers.Authorization = `Bearer ${token}`
       break
     }
     default:
-      // mutualTLS & co: nothing injectable at the request level.
       break
   }
   return out

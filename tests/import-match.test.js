@@ -3,11 +3,6 @@ import { parseCurl } from '../src/import/curl.js'
 import { isAmbiguous, matchOperation } from '../src/import/match.js'
 import { buildModel } from '../src/openapi/loader.js'
 
-// From a draft to an operation of the model, and to the try-it state that
-// pre-fills it. The cases that matter are the ones where a wrong guess would be
-// invisible: the operation picked, the bucket a value lands in, and where a
-// credential goes.
-
 const DOC = {
   openapi: '3.0.3',
   info: { title: 'Import', version: '1' },
@@ -60,8 +55,6 @@ const DOC = {
         responses: { 200: { description: 'ok' } },
       },
     },
-    // The pair that cannot be told apart for `/reports/latest`: one literal
-    // matched on each side, in different positions.
     '/{group}/latest': {
       get: {
         operationId: 'latestOfGroup',
@@ -151,8 +144,6 @@ describe('pre-filled try-it state', () => {
     )
     expect(candidate.request.mediaTypeIndex).toBe(1)
     expect(candidate.request.headers).toEqual([])
-    // A urlencoded body IS the field list: it goes to the editor the media type
-    // opens, not into a textarea nothing would show.
     expect(candidate.request.formFields).toEqual([
       { name: 'name', value: 'Rex' },
       { name: 'tag', value: 'dog' },
@@ -198,7 +189,6 @@ describe('credentials', () => {
     const candidate = first(`curl https://api.test/v1/pets -H 'Authorization: Bearer tok-1'`)
     expect(candidate.variables).toEqual({ 'auth.bearerAuth': { value: 'tok-1', sensitive: true } })
     expect(candidate.request.authSchemeName).toBe('bearerAuth')
-    // The raw header is gone: the injection rebuilds it from the variable.
     expect(candidate.request.headers).toEqual([])
   })
 
@@ -225,8 +215,6 @@ describe('credentials', () => {
   })
 
   it('keeps an unmatched Authorization header as a header, and says why', () => {
-    // getPet declares basic / apiKey only: a bearer token belongs to no scheme
-    // of ITS security requirement.
     const candidate = first(`curl https://api.test/v1/pets/7 -H 'Authorization: Bearer tok-1'`)
     expect(candidate.variables).toEqual({})
     expect(candidate.request.headers).toEqual([{ name: 'Authorization', value: 'Bearer tok-1' }])

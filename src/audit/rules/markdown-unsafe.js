@@ -2,32 +2,8 @@ import { placeOf } from '../locate.js'
 import { FORBIDDEN_TAGS } from '../../openapi/sanitize-policy.js'
 import { markdownFields, markdownLinks, openTags } from '../markdown-text.js'
 
-// Raw HTML in a description that the sanitizer removes: `<iframe>`, `<script>`,
-// `<svg>`, a form control, an `onclick`, a `javascript:` link — and the
-// accidental tag, `List<Item>` or `/users/<id>`, which CommonMark reads as an
-// element no sanitizer keeps. Every renderer that renders Markdown into a page
-// has to strip these ("Tooling MAY choose to ignore some CommonMark or extension
-// features to address security concerns", OAS Rich Text Formatting); this
-// documentation runs DOMPurify's html profile over every description it renders
-// as Markdown, with `<style>` and the form controls forbidden on top
-// (`components/markdown.js`).
-// The reader gets nothing where the author put the embed, the button or the
-// placeholder: no error, no trace.
-//
-// The lists below mirror DOMPurify's html profile at `DOMPURIFY_VERSION`
-// (`html$1` tags, `html` attributes, `IS_ALLOWED_URI`, `DATA_URI_TAGS`,
-// `URI_SAFE_ATTRIBUTES` in `purify.es.mjs`) — mirrored rather than imported:
-// the audit bundle carries no DOMPurify (docs/architecture.md §14.8). A test
-// holds the version to the one `package.json` pins: bumping DOMPurify fails
-// there until they are compared again.
-//
-// Fields are read as this documentation renders them (`markdownFields`): text
-// in code spans and code blocks is shown as typed and is not judged, and a
-// description shown as plain text has nothing stripped. One check per
-// rendered field holding raw HTML or a Markdown link (whose target becomes an
-// `href`/`src` the same sanitizer vets); the finding names the first thing
-// stripped, as written, in any of the views showing it. A relative link
-// target is `markdown-links`'.
+// The lists and patterns below mirror DOMPurify's html profile (purify.es.mjs) at this version:
+// compare them again before changing it.
 export const DOMPURIFY_VERSION = '3.5.0'
 
 const ALLOWED_TAGS = new Set(
@@ -52,7 +28,6 @@ const ALLOWED_ATTRIBUTES = new Set(
   sizes slot span srclang start src srcset step style summary tabindex title translate type
   usemap valign value width wrap xmlns`.split(/\s+/),
 )
-// Values never vetted as URLs.
 const URI_SAFE_ATTRIBUTES = new Set([
   'alt',
   'class',
@@ -74,8 +49,6 @@ const DATA_ATTRIBUTE = /^data-[-\w.·-￿]+$/
 const ARIA_ATTRIBUTE = /^aria-[-\w]+$/
 const ALLOWED_URI =
   /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i
-// DOMPurify's whitespace class (`ATTR_WHITESPACE`): C0 controls, space, and the
-// Unicode spaces and line separators, stripped before the URL test.
 const ATTRIBUTE_WHITESPACE = new RegExp(
   `[${range(0x00, 0x20)}${range(0xa0)}${range(0x1680)}${range(0x180e)}${range(0x2000, 0x2029)}${range(0x205f)}${range(0x3000)}]`,
   'g',
@@ -107,8 +80,6 @@ export const markdownUnsafe = {
   },
 }
 
-// Tags and Markdown links interleaved in text order: the first thing stripped
-// is the one the author meets first reading the source.
 function firstStripped(tags, links) {
   const items = [
     ...tags.map((tag) => ({ index: tag.index, construct: strippedFromTag(tag) })),
@@ -136,10 +107,6 @@ function strippedFromTag({ name, attributes }) {
   return null
 }
 
-// What DOMPurify does with an allowed attribute's value: kept when the
-// attribute is never a URL, when the value passes its URL pattern, or for a
-// `data:` URL on a media element; dropped otherwise. → the scheme as written,
-// or null when the value stays.
 function strippedUrl(tag, attribute, value) {
   if (URI_SAFE_ATTRIBUTES.has(attribute) || !value) return null
   if (ALLOWED_URI.test(value.replace(ATTRIBUTE_WHITESPACE, ''))) return null

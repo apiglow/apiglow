@@ -14,7 +14,6 @@ describe('i18n', () => {
     expect(t('x {a} y {b}', {})).toBe('x {a} y {b}')
   })
 
-  // docs/architecture.md §14.8: the audit's rule texts arrive with the audit.
   it('takes in the English strings of a part loaded later, translations first', () => {
     useDictionary('fr', { 'late.title': 'Titre', 'app.loading': 'Chargement…' })
     extendEnglish({ 'late.title': 'Title', 'late.hint': 'Hint' })

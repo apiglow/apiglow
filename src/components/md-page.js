@@ -16,9 +16,6 @@ import { el, scrollToAnchor, text } from './dom.js'
 import { decorateHeadings, docsMarkdownBlock, highlightCode, htmlBlock } from './markdown.js'
 import { pagerSection } from './pager.js'
 
-// A docs page (docs/docs-pages.md §4–§5): the markdown pipeline, then the page
-// chrome every page carries — a table of contents and prev/next links, the
-// home takeover included.
 class MdPage extends HTMLElement {
   #page = null
   #anchor = null
@@ -29,59 +26,35 @@ class MdPage extends HTMLElement {
   #presetActive = null
   #vars = null
   #onManageEnv = null
-  // Undo of the last variable walk (§12.2): a re-walk restores the pristine
-  // text nodes first, so it never chews on its own output.
   #restoreVars = null
   #content = null
-  // The body behind what is on screen, kept for the "Copy page" menu: the page
-  // the reader takes away is the one they are reading, and re-asking for it
-  // would be a second fetch of a text this element already holds.
   #source = null
   #copySlot = null
-  // What is currently on screen, identified by where its body came from — a
-  // page carried by the host has no URL to compare.
   #rendered = null
 
   set page(page) {
-    // Same page, new anchor — a ToC entry, a ¶ link, a search result: all of
-    // those route through here, and re-parsing, re-sanitizing and
-    // re-highlighting a page already on screen to scroll it is the most
-    // expensive way to do nothing.
     const same =
       this.#page?.slug === page?.slug && page && this.#rendered === docsPageSourceLabel(page)
     this.#page = page
     if (this.isConnected && !same) this.#render()
   }
 
-  // { prev, next } from the flattened nav order, resolved by the shell —
-  // groups flatten, external links skip. Set before `page`, which renders.
   set pager(pager) {
     this.#pager = pager ?? null
   }
 
-  // { url } when the host declared `feedback.url`, null otherwise — set once
-  // by the shell (rule 10), before any page renders.
   set feedback(feedback) {
     this.#feedback = feedback ?? null
   }
 
-  // The one source a `{{var}}` resolves against (§12): the environment under
-  // the host credential overlay, exactly what the try-it reads. Set once by the
-  // shell; its `change` covers an environment switch, a variable edit and a
-  // host `setCredentials` push alike.
   set variables(source) {
     this.#vars = source
-    // Detached, the page is about to be re-rendered from scratch on its next
-    // connection: walking a tree nobody is looking at would be work for the
-    // bin.
     source.addEventListener('change', () => {
       if (!this.isConnected) return
       this.#interpolate()
     })
   }
 
-  // Null under `environmentsLocked` — no manager, so a missing-variable chip
-  // signals without offering (§12.1).
   set onManageEnv(open) {
     this.#onManageEnv = open ?? null
   }
@@ -106,8 +79,6 @@ class MdPage extends HTMLElement {
 
   async #render() {
     const page = this.#page
-    // The observer watches the outgoing tree; the new one is wired after the
-    // page lands (and never, if the load fails — there is nothing to track).
     this.#sections?.disconnect()
     this.#sections = null
     this.#tracking?.abort()
@@ -126,23 +97,16 @@ class MdPage extends HTMLElement {
     }
     try {
       const { text: body, format } = await loadDocsPageSource(page)
-      if (this.#page !== page) return // navigation happened in the meantime
-      // Escaped text in a <pre> for a `.txt`, and nothing else: it has no
-      // headings to anchor, no structure to build a ToC from, and no language
-      // for the highlighter to guess at. Its prev/next still applies — that
-      // comes from the nav, not from the file.
+      if (this.#page !== page) return
       const content =
         format === 'text'
           ? el('div', 'md-content', el('pre', 'whitespace-pre-wrap', el('code', '', text(body))))
           : format === 'html'
             ? htmlBlock(body)
             : (docsMarkdownBlock(body) ?? el('div'))
-      // The timeline treatment (§4.5) is a class, and CSS does the rest: it
-      // applies to whatever has h2s to style — a `.txt` has none.
       if (page.changelog && format !== 'text') content.classList.add('md-changelog')
-      // Order matters only in that the anchors and the highlighting must run
-      // on the final tree: a callout moves its paragraphs into a new box, and
-      // a tab group hides all but one <pre>.
+      // Anchors and highlighting run after these: callouts move paragraphs and tab groups hide
+      // fences.
       if (format === 'markdown') {
         decorateCallouts(content)
         decorateCodeTabs(content)
@@ -153,16 +117,10 @@ class MdPage extends HTMLElement {
         decorateHeadings(content, (id) => pageHash(page.slug, id))
         highlightCode(content)
       }
-      // Last, and markdown-only (§12.3): heading ids are already assigned, so a
-      // deep link never depends on the reader's environment, and an author who
-      // wrote HTML owns their own markup.
       this.#content = format === 'markdown' ? content : null
       this.#restoreVars = null
       this.#source = { text: body, format }
       this.#copySlot = el('div', 'flex justify-end mb-2')
-      // After the chrome, not before: the first pass then walks the same tree
-      // every later one does, and the table of contents is caught up by the
-      // same `#refreshToc` instead of by being built late enough to be right.
       this.replaceChildren(
         pageChrome(content, page.slug, this.#pager, this.#feedback, this.#copySlot),
       )
@@ -189,7 +147,6 @@ class MdPage extends HTMLElement {
     }
   }
 
-  // The same hand-off menu as the endpoint doc, over this page's own source.
   #buildCopyMenu() {
     if (!this.#copySlot || !this.#source) return
     const page = this.#page
@@ -203,8 +160,6 @@ class MdPage extends HTMLElement {
     )
   }
 
-  // The `{{var}}` walk (§12.2), re-runnable: undo first, so the second pass
-  // starts from the pristine render and idempotence is not left to luck.
   #interpolate() {
     if (!this.#content) return
     this.#restoreVars?.()
@@ -217,9 +172,6 @@ class MdPage extends HTMLElement {
     this.#refreshToc()
   }
 
-  // A heading holding a reference reads differently once resolved, and the ToC
-  // quotes the heading. Rendered twice (aside and dropdown) for headings that
-  // mostly hold no reference at all, so only the labels that moved are written.
   #refreshToc() {
     const labels = new Map(tocEntries(this.#content).map((entry) => [entry.id, entry.label]))
     for (const link of this.querySelectorAll('a[data-toc-id]')) {
@@ -229,19 +181,10 @@ class MdPage extends HTMLElement {
   }
 
   #scrollToAnchor() {
-    // After render only — otherwise retried on the next #render.
     scrollToAnchor(this, this.#anchor)
-    // A deep link or a ToC click names the section the reader is in; the
-    // observer alone cannot always agree, because a heading near the bottom of
-    // a short page never reaches the activation zone.
     if (this.#anchor) this.#presetActive?.(this.#anchor)
   }
 
-  // ToC active tracking (§5): the section being read is the deepest heading
-  // inside the top slice of the viewport. When none is there — a long section
-  // fills the screen — it is the last one that was, unless that heading left
-  // through the BOTTOM of the slice, which means the reader scrolled back up
-  // into the previous section.
   #trackActiveSection() {
     const links = [...this.querySelectorAll('a[data-toc-id]')]
     const headings = [...this.querySelectorAll('.md-content h2[id], .md-content h3[id]')]
@@ -258,12 +201,8 @@ class MdPage extends HTMLElement {
         else link.removeAttribute('aria-current')
       }
     }
-    // A section the reader NAMED — a ToC click, a deep link — stays named until
-    // they move. The observer's next delivery is a consequence of the scroll we
-    // just made ourselves, and on a heading too short to ever reach the
-    // activation zone it would take the highlight straight back off the entry
-    // that was just clicked. Released on an intent to scroll, never on `scroll`
-    // itself: the smooth scroll we started fires those too.
+    // Released by wheel, touch or key, never by `scroll`: a ToC click's own smooth scroll fires
+    // it too.
     let pinned = false
     this.#tracking?.abort()
     const tracking = new AbortController()
@@ -301,30 +240,20 @@ class MdPage extends HTMLElement {
             }
           }
         }
-        // The zone bookkeeping is kept up to date even while pinned: the first
-        // delivery after the reader takes over must reason about where they
-        // now are, not about where they were before the click.
+        // Zones are tracked even while pinned: the first delivery after release relies on them.
         if (!pinned) apply(inZone.size ? Math.max(...inZone) : fallback)
       },
-      // The activation zone is the top quarter of the viewport: past its
-      // bottom a heading is only "coming up" — a wider zone would hand the
-      // position to a section the reader has not reached yet whenever two
-      // short sections share the screen.
       { rootMargin: '0px 0px -75% 0px' },
     )
     for (const heading of headings) this.#sections.observe(heading)
   }
 }
 
-// Content column + the chrome pieces (§5). A format with no headings —
-// `.txt` — yields no ToC entries and so gets no ToC, without having to say so.
 function pageChrome(content, slug, pager, feedback, copySlot) {
   const entries = tocEntries(content)
   const column = el(
     'div',
     'min-w-0 flex-1 max-w-3xl',
-    // Above everything, aligned end: the page's own h1 comes from the markdown,
-    // so there is no header to hang the menu off the way the endpoint doc does.
     copySlot,
     entries.length ? tocDropdown(entries, slug) : null,
     content,
@@ -339,14 +268,10 @@ function pageChrome(content, slug, pager, feedback, copySlot) {
   )
 }
 
-// h2/h3 only: h1 is the page title, and h4 and below are detail the reader
-// already found by the time they matter.
 function tocEntries(content) {
   return [...content.querySelectorAll('h2[id], h3[id]')].map((heading) => ({
     id: heading.id,
-    // The ¶ anchor decorateHeadings appended is not part of the label, and a
-    // variable chip is quoted for what it stands for — `textContent` would put
-    // the mask's dots in the table of contents.
+    // Not `textContent`: a masked variable chip would put its dots in the table of contents.
     label: [...heading.childNodes]
       .filter(
         (node) => !(node.nodeType === Node.ELEMENT_NODE && node.classList.contains('md-anchor')),
@@ -380,8 +305,6 @@ function tocAside(entries, slug) {
   return nav
 }
 
-// Below xl there is no room for a column, and a permanently expanded list
-// would push the prose off the first screen: same content, folded.
 function tocDropdown(entries, slug) {
   const details = el(
     'details',
@@ -394,10 +317,6 @@ function tocDropdown(entries, slug) {
   return nav
 }
 
-// "Was this page useful?" (docs/docs-pages.md §5): rendered only when the host
-// declared `feedback.url` — no backend of our own, so absent config means
-// absent widget. The verdict names the page by its slug, not its URL: the
-// route is the page's identity, files and carried bodies move.
 function feedbackRow(feedback, slug) {
   const outcome = el('span', 'text-sm')
   const buttons = [
@@ -420,7 +339,6 @@ function feedbackRow(feedback, slug) {
         body: JSON.stringify({ page: slug, verdict }),
       })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      // One verdict per rendering: the buttons go, the thanks stays.
       for (const button of buttons) button.remove()
       outcome.textContent = t('page.feedback.thanks')
       announce(t('page.feedback.thanks'))

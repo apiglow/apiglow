@@ -29,8 +29,6 @@ describe('parameter-naming', () => {
       parameterNaming,
       queryParams(['petId', 'ownerId', 'sortBy', 'shipDate', 'order_by', 'status']),
     )
-    // `status` is a single lowercase word: camelCase, snake_case and kebab-case
-    // all at once, so it votes for nothing and is never an outlier.
     expect(result.checks).toBe(5)
     expect(result.findings).toHaveLength(1)
     expect(result.findings[0]).toMatchObject({
@@ -125,14 +123,9 @@ describe('path-style', () => {
       dataPath: '/paths/~1shipping-address~1orderHistory',
       params: { segment: 'orderHistory', style: 'camelCase', dominant: 'kebab-case' },
     })
-    // The label is the path, the link is an operation of it: nothing in the app
-    // renders a path on its own, so a finding on one would otherwise be the
-    // only kind the reader cannot click through.
     expect(result.findings[0].opRef).toBe('get-shipping-address-orderhistory')
   })
 
-  // Every operation of the path hidden: the reader is told so, rather than
-  // handed a link to a page that does not exist.
   it('shows the path as hidden when nothing under it is routable', () => {
     const paths = {
       '/pet-store/{petId}': { get: { responses: okResponse } },

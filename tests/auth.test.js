@@ -86,7 +86,6 @@ describe('applicableSchemes', () => {
     expect(
       applicableSchemes(model, { security: [null, 'bearerAuth', [], { apiKey: [] }] }),
     ).toEqual({ schemes: [apiKeyHeader], optional: false })
-    // Not a list: no requirement of its own, the document's applies.
     expect(applicableSchemes(model, { security: {} }).schemes).toEqual([bearer])
     expect(applicableSchemes({ ...model, security: {} }, { security: null })).toEqual({
       schemes: [],
@@ -153,10 +152,6 @@ describe('credentialsStatus', () => {
   })
 })
 
-// The T3 tier of docs/openapi-coverage.md §1.1: these constructs are rendered
-// and the UI states why they cannot travel. Silence is the defect being
-// guarded against, so what matters is that each limit is named exactly once
-// and that ordinary schemes name none.
 describe('platformLimits', () => {
   it('names mutualTLS and the device authorization flow', () => {
     expect(platformLimits({ name: 'mtls', type: 'mutualTLS' })).toEqual(['mutualTLS'])
@@ -243,11 +238,6 @@ describe('buildAuthInjection', () => {
   })
 })
 
-// The scheme key becomes an environment variable name, so it has to survive the
-// `{{var}}` grammar (`[\w.-]+`) intact. OpenAPI allows dots, dashes,
-// underscores, digits and any case in `components.securitySchemes` keys; a name
-// mangled on the way to the variable is silent — the credentials card offers a
-// field whose value the injection then never finds.
 describe('scheme names that stress the variable grammar', () => {
   const dotted = { name: 'my.api.Key', type: 'apiKey', in: 'header', paramName: 'X-Key' }
   const uppercase = { name: 'BEARER_Auth-2', type: 'http', scheme: 'bearer' }
@@ -279,9 +269,6 @@ describe('scheme names that stress the variable grammar', () => {
   })
 
   it('reports the exact name the field asks for when it is unset', () => {
-    // The two sides have to agree character for character: a status naming a
-    // variable the injection does not look up leaves the user filling a field
-    // that changes nothing.
     for (const scheme of [dotted, uppercase, dottedBasic]) {
       expect(buildAuthInjection(scheme, {}).missing).toEqual(
         credentialFields(scheme).map((field) => field.name),

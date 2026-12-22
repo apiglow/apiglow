@@ -1,26 +1,9 @@
 import { replaceVariables } from './interpolate.js'
 
-// A JSON request body is a *template*: `"petId": {{petId}}` leaves the token
-// unquoted on purpose, so the value lands as a number — which makes the text
-// invalid JSON. Everything that reads the body field by field (the doc's
-// mirror of the body, and the edits coming back from it) needs it as an
-// object all the same, hence this pair: bare tokens are parked in string
-// placeholders for the round-trip, and put back bare on the way out.
-//
-// A token already inside a string stays quoted: `{{id}}` and `"{{id}}"` don't
-// send the same thing, and only the shape written by the author is preserved.
-
-// Lone token, per the grammar of interpolate.js — the only thing ever emitted
-// unquoted. Reusing `replaceVariables` keeps that grammar in one place.
 const isToken = (raw) => raw !== '' && replaceVariables(raw, () => '') === ''
 
-// Path key of a leaf, in the format of the doc's body editors registry
-// (`schema-view.js`): a property name containing a dot stays unambiguous.
 const pathKey = (path) => JSON.stringify(path)
 
-// null if the text isn't a JSON template at all. `bare` lists the paths whose
-// value is an unquoted token: that's what `stringifyBodyTemplate` needs to
-// give the body back in the shape it had.
 export function parseBodyTemplate(text) {
   const source = String(text ?? '')
   if (!source.trim()) return null
@@ -74,9 +57,6 @@ export function stringifyBodyTemplate(value, bare = []) {
   const sentinel = sentinelFactory(JSON.stringify(value) ?? '')
   const raws = []
   const staged = mapLeaves(value, [], (leaf, path) => {
-    // A path that was bare but now carries a real value (the user typed one
-    // in the doc) goes back out quoted: unquoting it would produce a body
-    // that is no longer JSON once interpolated.
     if (typeof leaf !== 'string' || !isToken(leaf) || !bareKeys.has(pathKey(path))) return leaf
     raws.push(leaf)
     return sentinel(raws.length - 1)
@@ -88,9 +68,6 @@ export function stringifyBodyTemplate(value, bare = []) {
   return text
 }
 
-// Placeholder guaranteed absent from the text being parsed: a body could
-// legitimately contain the base string, and the substitution must not collide
-// with it.
 function sentinelFactory(source) {
   let base = '__apidoc_tpl_'
   while (source.includes(base)) base += '_'

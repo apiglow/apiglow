@@ -5,17 +5,6 @@ import {
   normalizeScenario,
 } from '../../src/scenarios/model.js'
 
-// The scenario model's own surface, walked by the two guards built on it:
-// `scenario-completeness.test.js` (every key the exports emit or waive) and
-// `scenario-roundtrip.test.js` (every key the corpus exercises). One walk
-// between them is what makes a key the model gains appear in both at once —
-// two hand-kept copies would let a kind be added to one and forgotten in the
-// other, which is the silence these guards exist to break.
-//
-// Every kind of record the model holds, with an "empty" prototype beside the
-// instances: a key the normalizers always assign is on the prototype, one only
-// some shapes carry (a `query` extraction against a `pointer` one) comes from
-// the instances.
 export function scenarioModelKinds(scenarios) {
   const steps = scenarios.flatMap((scenario) => scenario.steps)
   const requests = steps.map((step) => step.request)

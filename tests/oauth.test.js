@@ -29,7 +29,7 @@ describe('drivableFlows', () => {
         { key: 'clientCredentials', tokenUrl: 'https://auth.example/token' },
         { key: 'implicit', authorizationUrl: 'https://auth.example/authorize' },
         { key: 'password', tokenUrl: 'https://auth.example/token' },
-        { key: 'authorizationCode', tokenUrl: 'https://auth.example/token' }, // missing authorizationUrl
+        { key: 'authorizationCode', tokenUrl: 'https://auth.example/token' },
       ],
     }
     expect(drivableFlows(scheme).map((f) => f.key)).toEqual([
@@ -101,8 +101,6 @@ describe('buildAuthorizationUrl', () => {
     expect(url.searchParams.get('scope')).toBe('read:pets write:pets')
   })
 
-  // The model resolved a relative one against the document's own URI; one
-  // still relative had no http(s) base, and the page is not a stand-in for it.
   it('refuses a URL left relative rather than resolving it against the page', () => {
     const page = globalThis.location
     globalThis.location = { href: 'https://docs.example/page' }

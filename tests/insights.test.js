@@ -5,7 +5,6 @@ import {
   extractTransfer,
 } from '../src/openapi/insights.js'
 
-// Fixed instant so every countdown is a stable number.
 const NOW = Date.parse('2026-08-07T12:00:00Z')
 
 const analyze = (headers, over = {}) =>
@@ -88,8 +87,6 @@ describe('rate limit', () => {
     ).toMatchObject({ remaining: 57 })
   })
 
-  // GitHub and friends send an absolute instant where the draft says delta —
-  // no real delta is decades long, so the magnitude decides.
   it('turns a legacy epoch reset into a delay', () => {
     expect(
       insight({ 'x-ratelimit-reset': String(NOW / 1000 + 45) }, 'rate-limit').resetSeconds,
@@ -199,8 +196,6 @@ describe('deprecation', () => {
     ).toBe(Date.parse('2025-11-01T00:00:00Z'))
   })
 
-  // A resource can be scheduled for removal without ever being flagged
-  // deprecated: the date alone is the finding.
   it('reports a lone Sunset', () => {
     expect(insight({ sunset: 'Sat, 01 Nov 2025 00:00:00 GMT' }, 'deprecation')).toMatchObject({
       deprecated: false,
@@ -363,8 +358,6 @@ describe('transfer snapshot', () => {
     expect(extractTransfer(null)).toBeNull()
   })
 
-  // Cross-origin without Timing-Allow-Origin every size reads 0, which is
-  // indistinguishable from "no data" — so it is treated as none.
   it('is null when the sizes are the all-zeros of a TAO-less response', () => {
     expect(
       extractTransfer(
@@ -381,7 +374,6 @@ describe('transfer snapshot', () => {
 
   it('trusts deliveryType where the browser exposes it', () => {
     expect(extractTransfer(timing({ deliveryType: 'cache', transferSize: 0 })).fromCache).toBe(true)
-    // A body that did cross the wire is not a cache hit, whatever the sizes suggest.
     expect(extractTransfer(timing({ deliveryType: '', transferSize: 0 })).fromCache).toBe(false)
   })
 
@@ -412,7 +404,6 @@ describe('failure diagnosis', () => {
     })
 
   it('blames the connection first of all', async () => {
-    // Even a mixed-content URL: with no network, nothing else is knowable.
     expect(await diagnose({ online: false, url: 'http://api.test/v1/pets' })).toEqual({
       verdict: 'offline',
       proxied: false,
@@ -437,8 +428,6 @@ describe('failure diagnosis', () => {
     ).toBe('cors')
   })
 
-  // Loopback is potentially trustworthy: an https page may call it, so a
-  // failure there is not mixed content.
   it('does not call a loopback target mixed content', async () => {
     for (const url of ['http://localhost:8080/v1', 'http://127.0.0.1:3000/v1'])
       expect((await diagnose({ url })).verdict, url).not.toBe('mixed-content')
@@ -483,8 +472,6 @@ describe('failure diagnosis', () => {
     expect(signal.aborted).toBe(true)
   })
 
-  // The verdict is on the URL that actually failed; when that is the proxy, the
-  // wording has a proxy to blame and not the API (§3.1).
   it('carries the proxied flag through to the verdict', async () => {
     expect(await diagnose({ proxied: true })).toEqual({ verdict: 'cors', proxied: true })
   })

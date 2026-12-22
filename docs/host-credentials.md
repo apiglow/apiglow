@@ -1,7 +1,6 @@
 # Host credentials — runtime bridge from the host page
 
 This document is the functional source of truth for the feature.
-Code comments reference the numbered sections below; renumber with care.
 Core:
 `src/env/host-credentials.js`. Tests: `tests/host-credentials.test.js`,
 `tests/e2e/host-credentials.spec.js`.
@@ -226,6 +225,8 @@ All strings via `t('key')` (rule 9), `en` + `fr` in the same commit:
   register a provider, trigger a call, or influence one beyond its scheme
   *names* appearing in `ctx.schemes`. No URL is ever fetched by the app
   itself for credentials (that declarative variant is a non-goal, §10).
+- **The webhook simulator never uses host credentials**: its requests go to
+  the reader's own receiver, not to the API.
 - **Ephemeral by construction**: the overlay never touches `localStorage`
   or IndexedDB, so rule 13 (bounded storage) is satisfied vacuously, and
   environment exports can never contain host values.

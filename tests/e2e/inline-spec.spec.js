@@ -1,5 +1,3 @@
-// Inline schema (`openapi.spec`): the host page carries the document, no schema
-// fetch — and the home's download button re-serves this same source.
 import { test, expect } from '@playwright/test'
 
 const INLINE_PAGE = '/tests/e2e/fixtures/app-inline.html'
@@ -18,12 +16,10 @@ test('boots from a config-embedded schema, with no schema request', async ({ pag
   await expect(page.locator('main h1')).toHaveText('Inline API')
   expect(schemaRequests).toEqual([])
 
-  // The internal $ref is properly dereferenced: the doc renders the response schema.
   await page.goto(`${INLINE_PAGE}#/op/listThings`)
   await expect(page.locator('main h1')).toHaveText('List things')
   await expect(page.locator('main')).toContainText('Thing')
 
-  // The home's auth callout describes the scheme of the inline document.
   await page.goto(INLINE_PAGE)
   const card = page.locator('main .card', { hasText: 'Credentials live in environment variables' })
   await expect(card).toContainText('header X-Inline-Key')
@@ -45,7 +41,6 @@ test('the download button serves the inline schema as JSON', async ({ page }) =>
   })
   const parsed = JSON.parse(content)
   expect(parsed.info.title).toBe('Inline API')
-  // The rendered document is the config's, not our normalized model.
   expect(
     parsed.paths['/things'].get.responses['200'].content['application/json'].schema.items.$ref,
   ).toBe('#/components/schemas/Thing')

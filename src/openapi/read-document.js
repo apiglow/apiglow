@@ -1,29 +1,13 @@
 import { isAlias, LineCounter, parseDocument, Scalar, visit } from 'yaml'
 
-// A document read whatever state it is in (docs/architecture.md §14.21): text →
-// { document, problems }. `document` is the best reading of the text — what a
-// strict parser would have returned had it accepted it, `undefined` when the
-// text holds nothing — and `problems` says what is wrong with the text, each at
-// its 1-based line and column, `detail` being the parser's own one-line
-// message: [{ code, line, column, detail }]. A text read as YAML also hands
-// back `ast`, the parsed `yaml` Document, whose nodes keep their source ranges
-// (the CLI's positions walk it rather than parse the text twice). The loader
-// turns to it only once
-// the strict read has failed, so a healthy schema never pays for this module;
-// the browser fetches it as a file of its own, next to app.js.
-
-// What is taken for JSON — the loader restates it, to decide without loading
-// this module. Anything else is YAML.
+// Duplicated in `loader.js`, which must not import this module.
 const LOOKS_LIKE_JSON = /^\s*[[{]/
 
-// The `json` problem: the text looks like JSON and is not. `document-syntax`
-// restates it, to name the format without importing a YAML parser.
+// Duplicated in the audit rule `document-syntax`, which must not import a YAML parser.
 const JSON_PROBLEM = 'json'
 
-// An anchor may be reused freely — a shared error response under every
-// operation is a normal document — but expanding aliases of aliases grows
-// exponentially (the "billion laughs"): `yaml` refuses once the expanded uses
-// of one anchor pass this count.
+// Guards against exponential alias expansion ("billion laughs"). `yaml`'s default of 100 would
+// refuse legitimate documents.
 const MAX_ALIAS_COUNT = 10_000
 
 export function readDocument(input) {
@@ -32,10 +16,6 @@ export function readDocument(input) {
   try {
     return { document: JSON.parse(text), problems: [] }
   } catch (err) {
-    // YAML 1.2 reads JSON, and reads past what makes it invalid JSON — a
-    // trailing comma, a missing brace — so the document still comes back. The
-    // problem reported is the JSON one: the author wrote JSON, and what the
-    // YAML reading stumbled on is a consequence of it.
     const yaml = readYaml(text)
     return {
       document: yaml.document,
@@ -48,15 +28,11 @@ function readYaml(text) {
   const lines = new LineCounter()
   const doc = parseDocument(text, {
     lineCounter: lines,
-    // JSON has no say on duplicate keys and YAML forbids them; either way the
-    // last one wins in the document, as it does in every parser.
     uniqueKeys: true,
-    // `<<` merge keys: YAML 1.1, and what ref-parser's YAML parser reads too —
-    // the recovered document must be the one a healthy read would have given.
+    // `<<` merge keys: ref-parser's YAML parser reads them, and both readings must agree.
     merge: true,
     prettyErrors: false,
-    // 'error' rather than 'silent': the parser keeps quiet either way, and only
-    // this level still records a second document in the stream as an error.
+    // Not 'silent': `yaml` would then stop reporting a second document in the stream.
     logLevel: 'error',
   })
   const at = (offset) => {
@@ -68,8 +44,8 @@ function readYaml(text) {
     ...at(error.pos[0]),
     detail: firstLine(error.message),
   }))
-  // An alias to an anchor that is not set before it makes the whole
-  // conversion throw: it reads as null instead, and is a problem of its own.
+  // An alias without a prior anchor makes the whole `toJS` conversion throw: it is replaced with
+  // null.
   const anchors = new Set()
   visit(doc, (_key, node) => {
     if (isAlias(node)) {
@@ -87,9 +63,6 @@ function readYaml(text) {
   return { document: toJS(doc, problems, at), problems: placed(problems), ast: doc }
 }
 
-// In line order, one per place: a defect the parser trips over twice — a
-// mis-indented line is both a nested mapping and a multi-line key — is one
-// thing to fix.
 function placed(problems) {
   const seen = new Set()
   return problems
@@ -97,8 +70,6 @@ function placed(problems) {
     .filter(({ line, column }) => !seen.has(`${line}:${column}`) && seen.add(`${line}:${column}`))
 }
 
-// `toJS` refuses an alias expansion over the cap: every alias then reads as
-// null, which keeps the rest of the document.
 function toJS(doc, problems, at) {
   try {
     return doc.toJS({ maxAliasCount: MAX_ALIAS_COUNT }) ?? undefined
@@ -119,9 +90,8 @@ function toJS(doc, problems, at) {
   }
 }
 
-// V8 says "at position N (line L column C)", Firefox "at line L column C", and
-// some say nothing of where. Unplaced, the problem goes where the YAML reading
-// stumbled, or at the end for an input cut short.
+// V8 says "at position N (line L column C)", Firefox "at line L column C", others give no
+// position.
 function jsonProblem(text, err, fallback) {
   const message = firstLine(err?.message ?? String(err))
   const lineColumn = /line (\d+) column (\d+)/.exec(message)

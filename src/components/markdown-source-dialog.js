@@ -4,15 +4,6 @@ import { copyableBlock } from './copy-button.js'
 import { el, text } from './dom.js'
 import { downloadText } from './download.js'
 
-// "View as Markdown": the source the copy item puts in the clipboard, shown
-// before it travels. A hash SPA has no `?format=md` route to hand out — the
-// page a reader would link an agent to does not exist — so the raw view is a
-// dialog over the doc rather than a route, and what it displays is the exact
-// string the copy and the download produce.
-//
-// Rendered as a Text node in a <pre>: this is Markdown source, not Markdown to
-// render, and the point of the view is to see it verbatim (rule 5 costs
-// nothing here — nothing is ever parsed as HTML).
 export function openMarkdownSource(markdown, { title, filename }) {
   const { backdrop, dismiss } = modalDismiss({
     backdropLabel: t('doc.viewMarkdownClose'),
@@ -48,9 +39,6 @@ export function openMarkdownSource(markdown, { title, filename }) {
     backdrop,
   )
   dialog.dataset.markdownSource = ''
-  // Built per opening and dropped on close: the doc re-renders on every
-  // environment change, and a dialog kept in that subtree would be torn out
-  // from under the reader mid-read.
   dialog.addEventListener('close', () => dialog.remove(), { once: true })
   document.body.append(dialog)
   openModal(dialog)

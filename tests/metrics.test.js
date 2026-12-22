@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recentCalls, topOperations } from '../src/storage/metrics.js'
 
-// `list()` returns most recent first; the fixtures follow that order.
 const entry = (over) => ({ specId: 'default', timestamp: 1_750_000_000_000, ...over })
 
 const entries = [
@@ -28,8 +27,6 @@ describe('recentCalls', () => {
     expect(recentCalls([], 'listPets')).toEqual([])
   })
 
-  // Unscoped multi-spec: `list()` mixes specs, and two of them can carry the
-  // same opId — the strip of one API must not count the other's calls.
   it('filters by spec when asked', () => {
     const mixed = [entry({ id: 7, opId: 'listPets', specId: 'other', timestamp: 700 }), ...entries]
     expect(recentCalls(mixed, 'listPets', { specId: 'default' }).map((e) => e.id)).toEqual([

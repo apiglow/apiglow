@@ -1,12 +1,7 @@
 import { el } from './dom.js'
 
-// daisyUI dropdown as <details>/<summary> rather than a "focusable div":
-// tapping a non-form element doesn't give it focus on mobile
-// (Safari iOS in particular) and the list would never open. The popover
-// variant, for its part, depends on CSS anchoring which is absent from Firefox and Safari.
-// Trade-off: <details> doesn't close itself, hence the listeners
-// below — attached on open, removed on close, and abandoned
-// if the node was replaced by a re-render while the list was open.
+// `<details>`, not daisyUI's focusable div: iOS Safari gives no focus to a tapped non-form
+// element, so the list would never open.
 export function detailsDropdown(classes, summary, content) {
   const details = el('details', `dropdown ${classes}`, summary, content)
   const close = () => {

@@ -7,12 +7,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useDictionary } from '../src/i18n/index.js'
 import { run } from '../scripts/cli.mjs'
 
-// `apiglow audit` (docs/audit.md §8) end to end from the sources: a schema in,
-// a report and an exit status out. The engine, the generators, the baseline
-// and the checks are tested on their own; what only this file sees is the
-// command wired around them — the input forms, the streams, the status a CI
-// job reads.
-
 const fixture = (name) => fileURLToPath(new URL(`e2e/fixtures/${name}`, import.meta.url))
 const CLEAN = fixture('e2e-api-clean.json')
 const PETSTORE = fixture('e2e-api.json')
@@ -22,8 +16,6 @@ const audit = (...args) => run(['audit', ...args])
 let dir = ''
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'apiglow-audit-'))
-  // `--language` switches the process-wide dictionary: each test starts from
-  // the bundled English, whatever the previous one asked for.
   useDictionary('en', null)
 })
 
@@ -84,7 +76,6 @@ describe('apiglow audit', () => {
   it('accepts a baseline, then fails only on what it does not list', async () => {
     const baseline = join(dir, 'audit-baseline.json')
     const written = await audit(PETSTORE, '--fail-on', 'info', '--write-baseline', baseline)
-    // Writing records the findings; it is not a check.
     expect(written.code).toBe(0)
     expect(written.stderr).toMatch(/^Baseline of \d+ finding\(s\) written to /)
     expect(JSON.parse(await readFile(baseline, 'utf8')).specs.default).toHaveProperty(
@@ -95,7 +86,6 @@ describe('apiglow audit', () => {
     expect(known.code).toBe(0)
     expect(known.stderr).toMatch(/^PASS {2}--fail-on info: 0 new finding\(s\)/)
 
-    // The same API with one more undocumented parameter: that one is new.
     const changed = JSON.parse(await readFile(PETSTORE, 'utf8'))
     changed.paths['/pets'].get.parameters.push({
       name: 'sort',
@@ -112,8 +102,6 @@ describe('apiglow audit', () => {
     )
   })
 
-  // docs/audit.md §8.3: an entry left behind would one day hide a new finding
-  // that happens to land on the same pointer.
   it('fails on baseline entries that no longer occur, unless pruned or allowed', async () => {
     const baseline = join(dir, 'audit-baseline.json')
     await audit(PETSTORE, '--write-baseline', baseline)
@@ -196,7 +184,6 @@ describe('apiglow audit', () => {
     expect(json.specs[0]).toMatchObject({ id: 'default', source: PETSTORE })
     expect(json.specs[0].gates.map((gate) => gate.gate)).toEqual(['fail-on', 'min-grade'])
     expect(json.specs[0].report.api.title).toBe('E2E Test API')
-    // No baseline, no count of new findings: there is nothing they would be new to.
     expect(json.specs[0]).not.toHaveProperty('newFindings')
   })
 
@@ -213,7 +200,6 @@ describe('apiglow audit', () => {
     const markdown = join(dir, 'audit.md')
     const alone = await audit(CLEAN, '--report', `json=${json}`, '--report', `markdown=${markdown}`)
     expect(alone.code).toBe(0)
-    // Nothing asked for a report on stdout: --report took its place.
     expect(alone.stdout).toBe('')
     expect(JSON.parse(await readFile(json, 'utf8')).passed).toBe(true)
     expect(await readFile(markdown, 'utf8')).toMatch(/^# Schema audit — Clean E2E API\n/)
@@ -253,7 +239,6 @@ describe('apiglow audit', () => {
     expect(listed.length).toBeGreaterThan(0)
     expect(listed.every((finding) => finding.severity === 'warning')).toBe(true)
     expect(spec.omitted).toEqual({ lessSevere: full.report.counts.info, known: 0 })
-    // The counts and the grade describe the document, not the listing.
     expect(spec.report.counts).toEqual(full.report.counts)
     expect(spec.report.grade).toBe(full.report.grade)
     expect(code).toBe(0)
@@ -321,7 +306,6 @@ describe('apiglow audit', () => {
     expect(json.specs.map((spec) => spec.id)).toEqual(['clean', 'pets'])
   })
 
-  // docs/audit.md §8.1: a monorepo's schemas in one run, each named by its path.
   it('audits every file a pattern matches, each under its path', async () => {
     for (const [name, source] of [
       ['apis/pets', PETSTORE],
@@ -334,7 +318,6 @@ describe('apiglow audit', () => {
     const id = (name) => relative(process.cwd(), join(dir, name)).replaceAll('\\', '/')
     const pattern = `${dir}/**/openapi.{yaml,json}`
     const json = JSON.parse((await audit(pattern, '--format', 'json')).stdout)
-    // Sorted, and never what sits under node_modules.
     expect(json.specs.map((spec) => spec.id)).toEqual([
       id('apis/clean/openapi.json'),
       id('apis/pets/openapi.json'),
@@ -347,7 +330,6 @@ describe('apiglow audit', () => {
       id('apis/pets/openapi.json'),
     ])
 
-    // Paths a shell expanded: the same ids as the pattern gives.
     const listed = await audit(
       join(dir, 'apis/pets/openapi.json'),
       join(dir, 'apis/clean/openapi.json'),
@@ -365,13 +347,10 @@ describe('apiglow audit', () => {
     expect(strict.code).toBe(2)
     expect(strict.stderr).toMatch(/^apiglow audit: no file matches ".*none\/\*\.yaml"$/)
 
-    // Nothing at all to audit is never a pass.
     const nothing = await audit(unmatched)
     expect(nothing.code).toBe(2)
   })
 
-  // A leading `/` in a config means the site root, which on disk is the config's
-  // own directory (docs/seo.md §4): the declarations below are relative to it.
   it('resolves what a config names against the config file, overlays applied', async () => {
     const config = join(dir, 'apidoc.config.json')
     await writeFile(
@@ -432,8 +411,6 @@ describe('apiglow audit', () => {
     expect(stderr).toMatch(/--baseline .* could not be read: not an audit baseline/)
   })
 
-  // The rule configuration (docs/audit.md §2.2): the same `audit` block the
-  // page reads, or a file of its own for a run with no host config.
   it('grades under a rule configuration, and says so', async () => {
     const config = join(dir, 'audit.json')
     await writeFile(
@@ -450,7 +427,6 @@ describe('apiglow audit', () => {
       'Custom rule set — 1 rule(s) reconfigured, 1 path override(s) — not comparable with the default grade',
     )
     expect(stderr).toMatch(/ {2}error parameter-described — \S+:\d+:\d+ · GET \/pets\/\{petId\} · /)
-    // Switched off under /webhooks: the webhook's parameter is neither a finding nor a check.
     expect(stderr).not.toContain('petAdopted')
 
     const json = JSON.parse(
@@ -477,7 +453,6 @@ describe('apiglow audit', () => {
     expect(json.specs[0].report.profile.custom).toBe(true)
   })
 
-  // A pipeline must never pass on a configuration nobody wrote.
   it('refuses to run on a rule configuration it cannot read', async () => {
     const config = join(dir, 'audit.json')
     await writeFile(config, JSON.stringify({ rules: { 'parameter-describd': 'off' } }), 'utf8')
@@ -489,7 +464,6 @@ describe('apiglow audit', () => {
     expect(missing.stderr).toMatch(/--audit-config .* could not be read/)
   })
 
-  // docs/audit.md §8.1: what a terminal, an editor and a CI annotation need.
   it('places each finding at its line and column, across the files $refs reach', async () => {
     await writeFile(
       join(dir, 'openapi.yaml'),
@@ -527,7 +501,6 @@ describe('apiglow audit', () => {
     const property = findings.find((f) => f.ruleId === 'property-described')
     expect(property.position).toMatchObject({ line: 7, column: 9 })
     expect(property.position.file).toMatch(/responses\.yaml$/)
-    // Reached through the root file's `$ref`, which is where the walk crossed.
     expect(property.via).toEqual([expect.objectContaining({ line: 8, column: 9 })])
     expect(property.via[0].file).toMatch(/openapi\.yaml$/)
 
@@ -543,8 +516,6 @@ describe('apiglow audit', () => {
     expect(parameter.position).toMatchObject({ line: 29, column: 11 })
   })
 
-  // docs/audit.md §8.1: a job that must stay off the network, and one that
-  // must not hang on a host that never answers.
   it('never fetches with --offline, even what it could do without', async () => {
     const positional = await audit('https://api.example.test/openapi.json', '--offline')
     expect(positional.code).toBe(2)
@@ -552,7 +523,6 @@ describe('apiglow audit', () => {
       /^apiglow audit: --offline: https:\/\/api\.example\.test\/openapi\.json is a URL/,
     )
 
-    // An overlay the loader would skip with a warning still stops the run.
     const config = join(dir, 'apidoc.config.json')
     await writeFile(
       config,
@@ -601,12 +571,9 @@ describe('apiglow audit', () => {
     expect(unknown.stderr).toContain(
       'did you mean duplicate-operation-id, operation-id-collision, operation-id-present?',
     )
-    // A schema next to them would be silently ignored: refused instead.
     expect((await audit('--list-rules', CLEAN)).code).toBe(2)
   })
 
-  // docs/audit.md §8.2: a file the command could open is a file it reports on.
-  // Exit status 2 stays for a file it cannot reach.
   it('reports on a file the strict read refuses, the problem at its line and column', async () => {
     const broken = (name) =>
       relative(process.cwd(), fileURLToPath(new URL(`fixtures/broken/${name}`, import.meta.url)))

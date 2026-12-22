@@ -1,21 +1,6 @@
-// The audit baseline (docs/audit.md §8.3): the findings a team has seen and
-// accepted, committed next to the schema so a CI check fails on what is NEW
-// rather than on the whole history of the document. Not an ignore list: every
-// finding is still reported, a known one is only marked as such.
-//
-// A finding's identity is its rule and its JSON pointer — the two things that
-// survive an unrelated edit of the document. Messages and locations do not
-// (a renamed parameter rewrites both), and neither does a severity a later
-// version of a rule may change. Several findings can share one identity (one
-// rule firing twice on the same node), so a baseline holds a count, not a set:
-// a pointer listed twice covers two occurrences, and a third one is new.
-
 export const BASELINE_FORMAT = 'apiglow-audit-baseline'
 const BASELINE_VERSION = 1
 
-// [{ id, report }] → the baseline document. Sorted throughout, so that writing
-// it again on an unchanged schema rewrites the file byte for byte and a review
-// diff shows only what moved.
 export function toBaseline(audits) {
   const specs = {}
   for (const { id, report } of [...audits].sort((a, b) => compare(a.id, b.id))) {
@@ -33,10 +18,6 @@ export function toBaseline(audits) {
   return { format: BASELINE_FORMAT, version: BASELINE_VERSION, specs }
 }
 
-// A parsed baseline file, checked before anything trusts it: a malformed one
-// silently read as empty would fail every finding as new, and one read as
-// covering everything would pass a regression. → the `specs` map; throws on a
-// document that is not a baseline this version writes.
 export function readBaseline(document) {
   if (document?.format !== BASELINE_FORMAT) {
     throw new Error(`not an audit baseline (expected "format": "${BASELINE_FORMAT}")`)
@@ -60,10 +41,6 @@ export function readBaseline(document) {
   return specs
 }
 
-// One spec's report against that spec's entry of the baseline (absent: nothing
-// is known) → the report with every known finding marked `known: true`, the
-// findings that are not, in report order, and the entries no finding matched
-// — `stale`: [{ ruleId, dataPath }], one per occurrence, in baseline order.
 export function applyBaseline(report, known = {}) {
   const remaining = new Map()
   for (const [ruleId, paths] of Object.entries(known)) {
@@ -93,9 +70,6 @@ export function applyBaseline(report, known = {}) {
   return { report: { ...report, categories }, fresh, stale }
 }
 
-// What is left of a baseline once its stale entries are dropped: the known
-// findings of each spec the run audited — never a new one, which only
-// `--write-baseline` records. Specs the run did not audit are dropped with it.
 export function prunedBaseline(results) {
   return toBaseline(
     results.map(({ id, report }) => ({
@@ -109,12 +83,6 @@ export function prunedBaseline(results) {
   )
 }
 
-// Every finding gains `fingerprint`: the hash of its baseline identity — spec,
-// rule, JSON pointer — plus its occurrence among the findings sharing those
-// three, so it keeps its id across runs while the document around it changes.
-// Computed on the whole report, before any output leaves findings out: an
-// occurrence counted after a filter would hand a finding someone else's id.
-// The hash is injected — `node:crypto` in the CLI — to keep this module pure.
 export function fingerprinted(id, report, hashOf) {
   const seen = new Map()
   const categories = report.categories.map((category) => ({

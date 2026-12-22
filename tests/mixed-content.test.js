@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isBlockedAsMixedContent, isCleartext } from '../src/openapi/mixed-content.js'
 
-// What a browser refuses as mixed content, read once for the try-it, the OAuth
-// block and the audit.
-
 describe('isCleartext', () => {
   it('judges http to a remote host only', () => {
     expect(isCleartext('http://api.example.com')).toBe(true)

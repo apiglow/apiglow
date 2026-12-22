@@ -8,9 +8,6 @@ import { unknownField } from '../src/audit/rules/unknown-field.js'
 import { loadInlineApiModel, SchemaLoadError } from '../src/openapi/loader.js'
 import { auditInput, doc } from './audit-context.js'
 
-// The rules about the file itself (docs/audit.md §4.1), and the engine on what
-// a tolerant read hands over: a document missing anything, or no mapping at all.
-
 const run = (rule, input) => runRule(rule, createAuditContext(input))
 const raw = (content, problems = []) => ({
   source: content,
@@ -64,7 +61,6 @@ describe('document-openapi', () => {
     ])
     const { openapi: _, ...swagger } = doc({ swagger: '1.2' })
     expect(found(auditInput(swagger))).toEqual([['/swagger', { found: 'swagger: 1.2' }]])
-    // YAML reads an unquoted `swagger: 1.2` as a number.
     expect(found(raw({ swagger: 1.2, apis: [] }))).toEqual([
       ['/swagger', { found: 'swagger: 1.2' }],
     ])
@@ -116,8 +112,6 @@ describe('the engine on partial input', () => {
     expect(unknown.params.declared).toBe('3.2.0')
   })
 
-  // What the CLI does with each file of the broken set: load it the audit's
-  // way, fall back on what it holds when it is no mapping, and grade it.
   it('reports on every broken file without a crash', async () => {
     const dir = new URL('fixtures/broken/', import.meta.url)
     const outcomes = {}

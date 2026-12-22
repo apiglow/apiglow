@@ -7,14 +7,8 @@ import { untypedInput } from '../src/audit/rules/untyped-input.js'
 import { dereferenceInternal } from '../src/openapi/deref.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// The `agent` rules of docs/audit.md §4.7 that read an operation's inputs: what
-// an agent is handed to fill in when a tool is built from the operation.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// Fixtures with `$ref`s: the rule sees the source as written and its
-// dereferenced twin, as the loader hands them over — a recursive `$ref`
-// becomes a cycle of objects.
 const runRefs = (rule, source) =>
   run(rule, dereferenceInternal(structuredClone(source)), { source })
 

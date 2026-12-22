@@ -1,12 +1,6 @@
 import { listOf } from '../../openapi/model.js'
 import { pointer } from '../pointer.js'
 
-// Two entries of the top-level `tags` list with the same name ("Each tag name
-// in the list MUST be unique", OAS 3.x, OpenAPI Object). Operations point at a
-// tag by name, so the two are one group: this documentation keeps the first
-// declaration and drops the second — its description, its external docs, its
-// place in the order — without a word. One check per repeated name, on the
-// later entry.
 export const tagUnique = {
   id: 'tag-unique',
   category: 'correctness',

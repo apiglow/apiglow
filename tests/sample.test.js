@@ -13,7 +13,6 @@ describe('sampleValue — response mode', () => {
     expect(of(str({ format: 'email' }))).toBe('user@example.com')
     expect(of(str({ format: 'ipv4' }))).toBe('192.0.2.1')
     expect(of(str({ format: 'uri' }))).toBe('https://example.com/resource')
-    // Unknown or absent format: readable fallback rather than an empty string.
     expect(of(str({ format: 'siret' }))).toBe('string')
     expect(of(str())).toBe('string')
   })
@@ -42,7 +41,6 @@ describe('sampleValue — response mode', () => {
   it('repeats elements up to minItems, capped at 3', () => {
     expect(of({ kind: 'array', items: num(), minItems: 2 })).toEqual([0, 0])
     expect(of({ kind: 'array', items: num(), minItems: 9 })).toHaveLength(3)
-    // Non-representable element: empty array rather than a misleading [null].
     expect(of({ kind: 'array', items: { kind: 'any' } })).toEqual([])
   })
 })
@@ -80,7 +78,6 @@ describe('2020-12 keywords the generator honours', () => {
 
   it('reads contentEncoding: base64 like the 3.0 byte format', () => {
     expect(sampleValue(str({ contentEncoding: 'base64' }))).toBe('ZXhhbXBsZQ==')
-    // An explicit format still wins: it says more about the value.
     expect(sampleValue(str({ format: 'uuid', contentEncoding: 'base64' }))).toBe(
       '3fa85f64-5717-4562-b3fc-2c963f66afa6',
     )
@@ -186,8 +183,6 @@ describe('recursion bounds (rule 7)', () => {
   })
 
   it('resolves scalar leaves at any depth', () => {
-    // A `null` under a typed property would be a counter-example: the bound
-    // only cuts the nesting of objects and arrays.
     const item = {
       kind: 'object',
       properties: [

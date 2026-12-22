@@ -1,11 +1,6 @@
 import { describeValue } from '../value-check.js'
 import { sideOf, validateValue } from '../value-validate.js'
 
-// A `default` its own schema rejects: the form prefills a value the API will
-// refuse, and every client generator copies it. Validated like an example
-// (`value-validate.js`): type, enum, lengths, pattern, bounds, sizes, members,
-// compositions, the common formats — a broken `format` alone graded `warning`.
-// One check per default the validator has something to say about.
 export const defaultAllowed = {
   id: 'default-allowed',
   category: 'correctness',

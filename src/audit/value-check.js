@@ -1,29 +1,15 @@
-// Value ⇄ schema building blocks: the declared type at the surface (for
-// `enum-valid`, which only asks whether an entry has the schema's type), a
-// one-line rendering of a value, and the pieces `value-validate.js` — the
-// three-valued validator the example and default rules use — builds on.
-//
-// `checkValueType` returns `null` for "nothing to check here": the caller must
-// then not count a check at all, otherwise a schema declaring nothing would
-// inflate the score with free passes.
-
 export function checkValueType(value, schema) {
   const types = declaredTypes(schema)
   if (!types.length) return null
   return types.some((type) => valueIsType(value, type))
 }
 
-// Short, safe rendering of a value for a finding's i18n parameters: an example
-// can be a whole object, and a message is one line.
 export function describeValue(value) {
   const text = JSON.stringify(value) ?? String(value)
   return text.length > 40 ? `${text.slice(0, 39)}…` : text
 }
 
-// The audit reads the RAW document: both nullability spellings coexist here
-// (3.0 `nullable` sibling flag, 3.1 `null` inside a type array), unlike in the
-// model where normalization has already unified them. `nullable` only takes
-// effect next to a `type` (OAS 3.0.4): alone, it adds nothing to check.
+// OAS 3.0.4: `nullable` takes effect only next to a `type`.
 function declaredTypes(schema) {
   const declared = Array.isArray(schema.type)
     ? schema.type
@@ -52,7 +38,7 @@ export function valueIsType(value, type) {
     case 'object':
       return isObject(value)
     default:
-      // Unknown type keyword: no verdict rather than a false positive.
+      // Unknown type: no verdict rather than a false failure.
       return true
   }
 }
@@ -61,8 +47,6 @@ export function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-// 3.0 spells the exclusive bounds as booleans qualifying minimum/maximum, 3.1
-// as numbers. Unified to the numeric form, like normalization does.
 export function numericBounds(schema) {
   let { minimum, maximum } = schema
   let { exclusiveMinimum, exclusiveMaximum } = schema

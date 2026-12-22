@@ -11,13 +11,8 @@ import { recursionUnsatisfiable } from '../src/audit/rules/recursion-unsatisfiab
 import { dereferenceInternal } from '../src/openapi/deref.js'
 import { auditContext, doc, okResponse } from './audit-context.js'
 
-// Schema- and payload-level rules of docs/audit.md §4.1: contradictions a
-// schema or an example holds, read where they are written.
-
 const run = (rule, document, options) => runRule(rule, auditContext(document, options))
 
-// Fixtures with `$ref`s: the rule sees the source as written and its
-// dereferenced twin, as the loader hands them over.
 const runRefs = (rule, source) =>
   run(rule, dereferenceInternal(structuredClone(source)), { source })
 
@@ -70,7 +65,6 @@ describe('composition-sanity', () => {
         },
       }),
     )
-    // `defect` tells the three apart, in notation any language reads.
     expect(result.findings.map((f) => [f.dataPath, f.params])).toEqual([
       [
         '/components/schemas/Lonely/anyOf',
@@ -96,7 +90,6 @@ describe('composition-sanity', () => {
         (f) => f.dataPath,
       )
     expect(at('3.1.0')).toEqual(['/components/schemas/Named/oneOf/1'])
-    // 3.0 ignores them: `ref-siblings` says so, and nothing here is read.
     expect(at('3.0.3')).toEqual([])
   })
 })

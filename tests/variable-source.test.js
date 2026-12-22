@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { HostCredentials } from '../src/env/host-credentials.js'
 import { VariableSource } from '../src/env/variables.js'
 
-// The real HostCredentials (pure of `window`) against a fake store: what is
-// under test is the composition, and faking the overlay would fake the half
-// that actually decides.
 const SCHEMES = [{ name: 'bearerAuth', type: 'http', scheme: 'bearer' }]
 
 const fakeStore = (envs = []) => {
@@ -72,15 +69,12 @@ describe('VariableSource.sourceOf', () => {
   it('names the side that wins, and null when nothing resolves', () => {
     const { source: s } = source()
     expect(s.sourceOf('tenant')).toBe('env')
-    // Declared but void: the overlay shows through, which is the whole point
-    // of the "provided by the site" badge.
     expect(s.sourceOf('auth.bearerAuth')).toBe('host')
     expect(s.sourceOf('nothing')).toBeNull()
   })
 
   it('answers about an environment that is not the selected one', () => {
     const { store, source: s } = source()
-    // The switcher asks this of every row in its list.
     expect(s.sourceOf('auth.bearerAuth', store.envs[1])).toBe('env')
     expect(s.sourceOf('tenant', store.envs[1])).toBeNull()
   })

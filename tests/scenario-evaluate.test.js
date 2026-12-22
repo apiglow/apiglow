@@ -104,10 +104,8 @@ describe('evaluateExpect', () => {
   })
 
   it("runs the spec's own example, with RFC 9535 semantics for count()", () => {
-    // `$[?count(@.pets) > 0]` (spec.openapis.org/arazzo/v1.1.0.html) filters
-    // the root's children on "has a `pets` member" — `count()` sizes the
-    // nodelist `@.pets` selects, not the array it may hold. An empty `pets`
-    // still passes; no `pets` at all is what fails.
+    // RFC 9535: `count()` sizes the nodelist `@.pets` selects, not the array inside it, so an
+    // empty `pets` passes.
     const assertions = [{ op: 'matches', query: '$[?count(@.pets) > 0]' }]
     expect(evaluateExpect({ assertions }, response({ body: '{"store":{"pets":[]}}' })).ok).toBe(
       true,
@@ -140,13 +138,11 @@ describe('evaluateExpect', () => {
   it('matches a regex assertion against the pointed-at value, unanchored', () => {
     const at = (value) => ({ assertions: [{ pointer: '/token', op: 'regex', value }] })
     expect(evaluateExpect(at('^abc$'), response()).ok).toBe(true)
-    // Unanchored is the spec's semantics: a scenario wanting anchors writes them.
     expect(evaluateExpect(at('b'), response()).ok).toBe(true)
     expect(evaluateExpect(at('^b'), response()).ok).toBe(false)
   })
 
   it('tests a value as the same text equals would compare', () => {
-    // The JSON number 7 and the serialized object, not "[object Object]".
     expect(
       evaluateExpect({ assertions: [{ pointer: '/id', op: 'regex', value: '^7$' }] }, response())
         .ok,
@@ -178,8 +174,6 @@ describe('evaluateExpect', () => {
   })
 
   it('ignores a regex row whose pattern is not filled in', () => {
-    // The empty pattern is a valid RegExp matching everything: left active, a
-    // half-filled row would make the step pass while checking nothing.
     const verdict = evaluateExpect(
       { assertions: [{ pointer: '/token', op: 'regex', value: '' }] },
       response(),
@@ -216,7 +210,6 @@ describe('applyExtracts', () => {
       response(),
     )
     expect(ok).toBe(true)
-    // Always strings: that is what interpolation substitutes.
     expect(values).toEqual({
       petId: { value: '7', sensitive: false },
       'auth.token': { value: 'abc', sensitive: true },
@@ -263,8 +256,6 @@ describe('applyExtracts', () => {
       [{ name: 'petId', source: 'body', query: '$.pets[*].id' }],
       response({ body }),
     )
-    // First wins — the same rule the Overlay resolution applies when it needs
-    // one node from a query.
     expect(values.petId.value).toBe('7')
   })
 

@@ -3,24 +3,6 @@ import { allowedValues, inVersion, OBJECTS, objectLabel, PATTERNED } from '../op
 import { pointer } from '../pointer.js'
 import { describeValue, isObject } from '../value-check.js'
 
-// A field holding the wrong kind of value — a list where a string belongs, a
-// string where an object does — or a value outside the set the specification
-// allows: `in: body` (Swagger 2.0's, gone in 3.0), `style: comma`, a security
-// scheme of `type: bearer`, a schema of `type: int`. Validators reject it; this
-// documentation and most generators read such a field as absent, so the
-// parameter has no location, the scheme no type, the schema no type.
-//
-// A list or a map is held to its members too: `security: [api_key]` is a list
-// of names where Security Requirement objects belong, and leaves the API
-// unsecured without a word; `responses: { 200: OK }` declares no response. So
-// is a schema's `items` written as a list — draft-04's tuples, which neither
-// 3.0 nor JSON Schema 2020-12 (`prefixItems`) reads.
-//
-// `null` is `field-without-value`'s — a field's, or a map member's; a list
-// member is no field, and a `null` there is this rule's. A value only a later
-// version allows is `version-construct`'s. One check per wrong value, none
-// otherwise.
-
 const SCHEMA_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object']
 
 export const fieldValueKind = {
@@ -66,7 +48,6 @@ export const fieldValueKind = {
           }
         }
         const allowed = allowedValues(field, minor)
-        // A value a later version allows is version-construct's.
         if (allowed && !allowed.includes(value) && !inSomeVersion(field, value)) {
           report(type, at, key, value, allowed.join(' | '))
         }
@@ -75,7 +56,6 @@ export const fieldValueKind = {
   },
 }
 
-// The container alone: its members are `misfits`'.
 function fits(value, kind, minor) {
   if (kind === 'any') return true
   if (kind === 'string') return typeof value === 'string'
@@ -84,7 +64,6 @@ function fits(value, kind, minor) {
   return kind.array ? Array.isArray(value) : isObject(value)
 }
 
-// → [key, member] for each member of a list or map that is not of its kind.
 function* misfits(container, kind, minor) {
   const member = kind.array ?? kind.map
   if (member === 'any') return
@@ -95,7 +74,6 @@ function* misfits(container, kind, minor) {
   }
 }
 
-// From 3.1 a Schema is a JSON Schema, and `true` / `false` are schemas.
 function isBooleanSchema(value, kind, minor) {
   return kind === 'Schema' && minor >= 1 && typeof value === 'boolean'
 }
@@ -114,8 +92,6 @@ function checkSchema(schema, dataPath, minor, report) {
   if (Array.isArray(schema.items)) {
     report('Schema', `${dataPath}/items`, 'items', schema.items, 'object')
   }
-  // 3.0 types are one string; 3.1 adds `null` and lists of types — a list in
-  // a 3.0 document is version-construct's.
   const { type } = schema
   if (type === undefined || type === null) return
   const allowed = minor >= 1 ? [...SCHEMA_TYPES, 'null'] : SCHEMA_TYPES
@@ -131,9 +107,6 @@ function checkSchema(schema, dataPath, minor, report) {
   }
 }
 
-// The members of the patterned maps: a Path Item under each path or callback
-// expression, a Response under each status code, the scopes (or roles) under
-// each scheme name — always a list of strings.
 function checkPatterned(type, node, dataPath, report) {
   for (const [key, value] of Object.entries(node)) {
     if (key.startsWith('x-') || value === null) continue

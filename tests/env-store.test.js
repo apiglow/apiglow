@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { envForWrite } from '../src/components/env-write.js'
 import { EnvStore, normalizeConfigEnvironment } from '../src/env/store.js'
 
-// The EnvStore class (localStorage, EventTarget) is covered by browser
-// e2e; here only the pure host config → internal format normalization.
 describe('normalizeConfigEnvironment', () => {
   it('converts object variables and defaultHeaders into ordered arrays', () => {
     const env = normalizeConfigEnvironment({
@@ -59,8 +57,6 @@ describe('normalizeConfigEnvironment', () => {
   })
 })
 
-// Locked mode (environmentsLocked): the config is authoritative on the set
-// of environments, storage only reinjects the runtime state.
 describe('EnvStore locked', () => {
   let backing
   beforeEach(() => {
@@ -112,11 +108,9 @@ describe('EnvStore locked', () => {
     ])
     const store = new EnvStore(configEnvs, { locked: true })
     const staging = store.list()[0]
-    // id kept: the persisted selection stays valid across sessions.
     expect(staging.id).toBe('stable-id')
     expect(staging.baseUrl).toBe('https://staging.example.com')
     expect(staging.defaultHeaders).toEqual([])
-    // Token value reapplied, runtime variable outside the config kept.
     expect(staging.variables).toEqual([
       { name: 'auth.bearerAuth', value: 'token-oauth', sensitive: true },
       { name: 'auth.oauth2.clientId', value: 'cid', sensitive: false },
@@ -136,8 +130,6 @@ describe('EnvStore locked', () => {
     expect(persisted.map((e) => e.name)).toEqual(['staging', 'prod'])
   })
 
-  // Where a credential typed in the try-it cartouche, or a token obtained from
-  // an OAuth flow, lands when the host declared no environment at all.
   describe('envForWrite', () => {
     it('provisions one when nothing is selected, and selects what it made', () => {
       const store = new EnvStore([])
@@ -147,7 +139,6 @@ describe('EnvStore locked', () => {
       const env = envForWrite(store)
       expect(env.name).toBe('Environment 1')
       expect(store.selected()).toBe(env)
-      // The second write reuses it rather than stacking a new one.
       expect(envForWrite(store)).toBe(env)
       expect(store.list()).toHaveLength(1)
     })
@@ -158,8 +149,6 @@ describe('EnvStore locked', () => {
       expect(envForWrite(store).name).toBe('Environment 3')
     })
 
-    // Locked mode is the one dead end: the config owns the set, so a write
-    // with nothing declared has nowhere to go and the UI disables its controls.
     it('creates nothing when the host owns the environments', () => {
       const store = new EnvStore([], { locked: true })
       expect(store.writable).toBe(false)

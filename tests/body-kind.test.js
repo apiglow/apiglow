@@ -30,8 +30,6 @@ describe('bodyKind', () => {
     expect(bodyKind({ mediaType })).toBe(expected)
   })
 
-  // 3.0 spells a file `format: binary`; 3.1+ lets the media type carry it
-  // alone. Both land on the same kind — that absorption is the whole point.
   it('reads a 3.0 file marker whatever media type wraps it', () => {
     expect(bodyKind({ mediaType: 'text/plain', schema: { format: 'binary' } })).toBe('binary')
     expect(bodyKind({ mediaType: 'application/octet-stream', schema: {} })).toBe('binary')
@@ -42,7 +40,6 @@ describe('bodyKind', () => {
     expect(isFileSchema({ format: 'byte' })).toBe(false)
   })
 
-  // An operation with no requestBody at all still asks for a kind.
   it('falls back to text with no media type', () => {
     expect(bodyKind(undefined)).toBe('text')
     expect(bodyKind({ mediaType: null })).toBe('text')

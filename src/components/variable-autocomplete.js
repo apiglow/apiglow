@@ -2,28 +2,11 @@ import { t } from '../i18n/index.js'
 import { anchoredList } from './anchored-list.js'
 import { el, text } from './dom.js'
 
-// Autocomplete for `{{variables}}` in request fields (docs/scenarios.md
-// §5.2): typing `{{` suggests what's resolvable here — extractions from earlier
-// steps when editing a step, the step-by-step run's scope, variables from
-// the active environment. This is chaining made writable without changing screens
-// or knowing the exact name by heart.
-//
-// Wired by delegation onto a container (the panel, the doc) rather than field
-// by field: fields are recreated on every operation render, and the request
-// body is a textarea nobody would have thought to wire up.
-
-// `{{` then the start of a name, immediately before the cursor. The `}` is outside
-// the class: an already-closed template (`{{petId}}`) therefore doesn't retrigger anything.
 const TRIGGER_RE = /\{\{([\w.-]*)$/
-// Beyond that, the list becomes a directory: the user needs to narrow their input.
 const MAX_ITEMS = 12
 
 let seq = 0
 
-// `getVariables()` → [{ name, from }] where `from` is the number of the step that
-// produces the variable, 'run' for the scope of a step-by-step in progress, or null
-// for an environment variable. Re-read on every open: the context
-// (edited step, run, environment) changes under the user's fingers.
 export function attachVariableAutocomplete(root, getVariables) {
   const popover = anchoredList('min-w-56')
   popover.list.id = `api-var-complete-${++seq}`
@@ -56,8 +39,7 @@ export function attachVariableAutocomplete(root, getVariables) {
         item.setAttribute('role', 'option')
         item.setAttribute('aria-selected', String(index === active))
         if (index === active) item.classList.add('menu-active')
-        // Without this the focus leaves the field on mousedown and the list closes
-        // before the click reaches the option.
+        // Keeps the focus in the field: `focusout` would close the list before the click lands.
         item.addEventListener('mousedown', (event) => event.preventDefault())
         item.addEventListener('click', () => pick(variable))
         return el('li', '', item)
@@ -73,8 +55,6 @@ export function attachVariableAutocomplete(root, getVariables) {
     const matches = (getVariables() ?? [])
       .filter((variable) => variable.name.toLowerCase().includes(needle))
       .slice(0, MAX_ITEMS)
-    // No suggestions: the list withdraws instead of showing a "no
-    // results" — `{{` is also used to write a variable that doesn't exist yet.
     if (!matches.length) return close()
     field = target
     anchorAt = found.start
@@ -91,8 +71,6 @@ export function attachVariableAutocomplete(root, getVariables) {
     const start = anchorAt
     const caret = target.selectionStart
     const after = target.value.slice(caret)
-    // `}}` already typed to the right of the cursor: we reuse it instead of placing
-    // a second pair.
     const tail = after.startsWith('}}') ? after.slice(2) : after
     const template = `{{${variable.name}}}`
     close()
@@ -100,18 +78,14 @@ export function attachVariableAutocomplete(root, getVariables) {
     const at = start + template.length
     target.setSelectionRange(at, at)
     target.focus()
-    // Same path as manual entry (the panel state and the doc↔panel
-    // sync listen to `input`); not trusted, so it doesn't reopen anything.
     target.dispatchEvent(new Event('input', { bubbles: true }))
   }
 
   root.addEventListener('input', (event) => {
-    // A programmatic write (doc↔panel sync, history loading,
-    // insertion above) must never unfold the list.
+    // Synthetic events (`pick()`, a programmatic write) must not open the list.
     if (!event.isTrusted || !eligible(event.target)) return
     openFor(event.target)
   })
-  // The list follows a specific field: any keystroke elsewhere closes it.
   root.addEventListener('focusout', () => close())
 
   root.addEventListener('keydown', (event) => {
@@ -125,8 +99,7 @@ export function attachVariableAutocomplete(root, getVariables) {
       event.preventDefault()
       pick(shown[active])
     } else if (event.key === 'Escape') {
-      // Without stopPropagation, Escape would also close the bottom sheet or the
-      // dropdown that hosts the field.
+      // Otherwise Escape also closes the bottom sheet or dropdown hosting the field.
       event.preventDefault()
       event.stopPropagation()
       close()
@@ -140,9 +113,7 @@ function sourceLabel(variable) {
   return t('scenario.uses.fromEnv')
 }
 
-// Free-text input fields only. The enum combobox is excluded: it already
-// unfolds its own list on the same keystrokes, and the two would fight for the
-// same spot on screen.
+// The enum combobox already opens its own list on the same keystrokes.
 function eligible(target) {
   if (target.getAttribute?.('role') === 'combobox') return false
   if (target instanceof HTMLTextAreaElement) return true
@@ -151,7 +122,6 @@ function eligible(target) {
 
 function triggerAt(target) {
   const caret = target.selectionStart
-  // Selection in progress (or a field without an addressable cursor): nothing to complete.
   if (typeof caret !== 'number' || caret !== target.selectionEnd) return null
   const match = TRIGGER_RE.exec(target.value.slice(0, caret))
   return match ? { start: caret - match[0].length, prefix: match[1] } : null
