@@ -115,14 +115,17 @@ comments reference the numbered sections below; renumber with care.
 - `<spec-switcher>` component built on the exact pattern of `env-switcher`
   (`detailsDropdown()`, summary `btn btn-sm`, `dropdown-content menu` list),
   placed in **`navbar-start`, next to the brand**: it changes *what is being
-  documented*, not *how it is displayed* — unlike the `navbar-end` tools. It
-  **absorbs the version badge** (`model.info.version`): the trigger shows the
-  active spec's `title` + version badge, adding no net element to an already
-  saturated header.
+  documented*, not *how it is displayed* — unlike the `navbar-end` tools. The
+  trigger is a glyph; its tooltip and accessible name recall the active spec.
+- **The active spec's `title` follows it, on every route**, as a link to that
+  spec's home (`aria-current="page"` once there). The brand cannot be relied on
+  to say it: `branding` is shared unless a spec overrides it. When the brand
+  does show the very same name, the title is not written a second time. What
+  yields when the bar is short: `architecture.md` §5.16.
 - Each list entry: title, id in discreet `font-mono`, `menu-active` +
   `aria-current` check on the active spec.
-- Invisible in single-spec. Below `lg` it stays in the header (it is the only
-  `navbar-start` tool besides the brand); the mobile drawer is unchanged.
+- Selector and title are absent in single-spec. Below `lg` both stay in the
+  header; the mobile drawer is unchanged.
 - Selecting another spec: write `apidoc:spec.selected`, replace the hash with
   `#/s/{id}/` (the spec's home), then **`window.location.reload()`** — same
   mechanics as the language selector. Rationale: `appLayout()` wires ~800
@@ -212,8 +215,9 @@ segment (legacy-form compatibility); active-spec resolution (priority rules);
 config normalization (`url` alone, `specs[]`, both, invalid/duplicate ids).
 E2E (Playwright): two-spec fixture in `tests/e2e/fixtures/`, pinning:
 
-1. A config with two `specs[]` entries shows the selector in the header;
-   switching changes nav, doc, try-it, environments and history.
+1. A config with two `specs[]` entries shows the selector and the active
+   spec's title in the header; switching changes nav, doc, try-it,
+   environments and history.
 2. Reloading the page on `#/s/{id}/op/{opId}` of a **non-selected** spec
    loads the right spec on the right operation directly.
 3. Single-spec `openapi.url` config → no change: no selector, unprefixed

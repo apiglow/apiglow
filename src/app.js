@@ -106,7 +106,7 @@ import { createSetupLinks } from './shell/setup-links.js'
 import { createSpecExports } from './shell/spec-exports.js'
 import { createSearchPalette } from './shell/search.js'
 import { createToaster } from './shell/toasts.js'
-import { header, headerSearchButton, headerSearchField } from './shell/header.js'
+import { header, headerSearchButton, headerSearchField, markSpecHome } from './shell/header.js'
 import {
   MAIN_ID,
   errorView,
@@ -744,10 +744,9 @@ function appLayout(
     }
   }
 
-  // Spec selector (multi-spec §4.3): icon button attached to the brand, which
-  // remains the sole element naming the active API and carrying its version — the trigger
-  // repeated them word for word. Switching = global preference + home of the
-  // new spec as a replacement (no browser history entry), then
+  // Spec selector (multi-spec §4.3): icon button after the brand, followed by
+  // the active spec's title (shell/header.js). Switching = global preference +
+  // home of the new spec as a replacement (no browser history entry), then
   // reload — same mechanism as the language selector: appLayout wires
   // everything with no teardown, a hot re-render would force a risky refactor.
   let specSwitcher = null
@@ -788,6 +787,28 @@ function appLayout(
   const announcements = normalizeAnnouncements(config.announcements, announcementWarnings)
   for (const warning of announcementWarnings) console.warn('[api-doc]', warning)
 
+  const specTitle = specSwitcher ? activeSpec.title : null
+  const bar = header({
+    branding,
+    apiVersion: model.info.version,
+    navToggle,
+    specSwitcher,
+    specTitle,
+    // Both say something about the schema itself rather than offering a
+    // tool: they qualify what the page below is showing, so they travel
+    // with the brand that names it.
+    status: [changelogBtn, userOverlayBtn],
+    searchField: headerSearchField(() => openSearchPalette(), { compact: specTitle !== null }),
+    searchButton: headerSearchButton(() => openSearchPalette()),
+    tools: [
+      aiMenu({ llmsTextExport, llmsFullExport, mcp: mcpContext }),
+      envSwitcher,
+      historyBtn,
+      importBtn,
+    ],
+    appMenu: menu,
+  })
+
   const layout = el(
     'div',
     'h-screen flex flex-col bg-base-100 text-base-content',
@@ -805,25 +826,7 @@ function appLayout(
           ),
       },
     ),
-    header({
-      branding,
-      apiVersion: model.info.version,
-      navToggle,
-      specSwitcher,
-      // Both say something about the schema itself rather than offering a
-      // tool: they qualify what the page below is showing, so they travel
-      // with the brand that names it.
-      status: [changelogBtn, userOverlayBtn],
-      searchField: headerSearchField(() => openSearchPalette()),
-      searchButton: headerSearchButton(() => openSearchPalette()),
-      tools: [
-        aiMenu({ llmsTextExport, llmsFullExport, mcp: mcpContext }),
-        envSwitcher,
-        historyBtn,
-        importBtn,
-      ],
-      appMenu: menu,
-    }),
+    bar,
     columns,
     scrim,
     tryItFab,
@@ -1735,6 +1738,9 @@ function appLayout(
       }
     }
     nav.route = route
+    // A docs page that took over `#/` is the home under its own route too: that
+    // is where its heading anchors point.
+    markSpecHome(bar, route.type === null || (route.type === 'page' && route.id === homePage?.slug))
     // Leaving the edited step's operation exits editing: saving
     // from another endpoint would write that other endpoint's request.
     if (editingStep && !(route.type === 'op' && route.id === editingStep.opId)) endStepEditing()

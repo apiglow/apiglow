@@ -162,6 +162,21 @@ test('home view has no accessibility violations', async ({ page }) => {
   await expectNoViolations(page)
 })
 
+test('a multi-spec header has no accessibility violations', async ({ page }) => {
+  const fixture = '/tests/e2e/fixtures/app-multi.html'
+  // Offers the stock pair only, on which the contrast floor is not a promise.
+  await page.route(`**${fixture}`, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replaceAll('["light", "dark"]', '["apiglow"]')
+    await route.fulfill({ response, body })
+  })
+  await gotoFixture(page, `${fixture}#/s/pets/op/listPets`)
+  await expect(page.getByRole('link', { name: /^Pets API/ })).toBeVisible()
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expectNoViolations(page)
+})
+
 // An install with custom themes injects a <style> and offers extra entries in
 // the switcher: the sweep runs on the fixture's stock default theme, since the
 // contrast of host-invented colors is the host's own responsibility — the one

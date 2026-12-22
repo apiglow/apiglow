@@ -6,6 +6,7 @@
   "announcement.dismiss": "Dismiss this announcement",
   "announcement.dismissed": "Announcement dismissed.",
   "spec.select": "Select an API",
+  "spec.home": "{title} — home page of this API",
   "error.load.network": "Could not fetch the schema: network failure or a CORS restriction on the schema URL. This is not a bug in this app — the server hosting the schema must allow cross-origin reads (Access-Control-Allow-Origin).",
   "error.load.http": "The schema URL responded with HTTP {status}.",
   "error.load.malformed": "The schema could not be parsed: invalid JSON/YAML or an unresolvable $ref.",

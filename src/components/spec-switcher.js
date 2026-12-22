@@ -5,11 +5,11 @@ import { CHECK_MARK_SVG, CHEVRON_SVG_SM, SWAP_SVG } from './icons.js'
 
 // Spec selector (multi-spec §4.3), same pattern as env-switcher. Placed
 // in navbar-start, next to the brand: it changes WHAT we're documenting, not how
-// it's displayed — unlike the navbar-end tools. Reduced to an icon:
-// the brand already names the active API and carries its version, the trigger
-// used to repeat them word for word. Titles come from the config (specs that aren't
-// active are never loaded, their info.title is unknown). The switch is
-// delegated to the shell via onSelect (preference + hash + reload).
+// it's displayed — unlike the navbar-end tools. Reduced to an icon: the header
+// writes the active spec's title right after it, as a link to its home. Titles
+// come from the config (specs that aren't active are never loaded, their
+// info.title is unknown). The switch is delegated to the shell via
+// onSelect (preference + hash + reload).
 class SpecSwitcher extends HTMLElement {
   #specs = []
   #activeId = null
@@ -28,19 +28,19 @@ class SpecSwitcher extends HTMLElement {
   }
 
   #render() {
-    // Only one spec declared: nothing to select, the selector disappears
-    // (the version badge becomes the header's business again).
+    // Only one spec declared: nothing to select, the selector disappears.
     if (this.#specs.length < 2) {
       this.replaceChildren()
       return
     }
     const active = this.#specs.find((s) => s.id === this.#activeId) ?? this.#specs[0]
     const swap = icon(SWAP_SVG, 'shrink-0 text-subtle')
-    const chevron = icon(CHEVRON_SVG_SM, 'shrink-0')
+    // Below sm its 16 px go to the title that follows the selector, which has
+    // barely 40 there; the swap glyph alone keeps saying what the button does.
+    const chevron = icon(CHEVRON_SVG_SM, 'shrink-0 max-sm:hidden')
     const summary = el('summary', 'btn btn-sm btn-ghost px-2 gap-1', swap, chevron)
-    // The trigger no longer names the spec — it's the brand, just to its left,
-    // that carries it. The tooltip recalls it anyway: without it the button
-    // would say what it acts on, but not from what.
+    // The title is written just to its right. The tooltip recalls it anyway:
+    // without it the button would say what it acts on, but not from what.
     const label = `${t('spec.select')} — ${active.title}`
     summary.setAttribute('aria-label', label)
     summary.title = label

@@ -373,7 +373,7 @@ logic with no browser surface, or behavior only observable end-to-end).
 | Declared scenarios: the two formats (envelope, Arazzo document) and the two carriers (`url`, `document`), workflow ids, degraded render (`docs/scenario-handoff.md` §2.1) | `scenario-loader.test.js`, `specs.test.js`, `scenario-roundtrip.test.js` | `workflows.spec.js` |
 | Scenario hand-off: the Markdown mirror, `## Workflows` in `llms.txt`, the recipe inlined in `llms-full.txt` and baked as `scenario/….arazzo.json`, the publishable set (declared only) (`docs/scenario-handoff.md` §2–§3) | `scenario-markdown.test.js`, `scenario-completeness.test.js`, `shell-exports.test.js`, `llms.test.js`, `llms-full.test.js`, `bake.test.js` | `bootstrap.spec.js`, `workflows.spec.js` |
 | CI hand-off panel: `CI_RUNNERS`, the two platforms' snippets, secrets as names only, degradation warnings (`docs/scenario-handoff.md` §4) | `ci.test.js` | `scenarios.spec.js`, `workflows.spec.js` |
-| Multi-spec (config merge, isolation, routes) | `specs.test.js`, `router.test.js` | `multi-spec.spec.js` |
+| Multi-spec (config merge, isolation, routes, the active API named in the header) | `specs.test.js`, `router.test.js` | `multi-spec.spec.js`, `a11y.spec.js` |
 | Search palette | `search.test.js` | `navigation.spec.js`, `webhooks.spec.js` |
 | Schema changelog (diff) + snapshot store | `diff.test.js`, `schema-snapshot.test.js` | `schema-changelog.spec.js` |
 | Hiding operations (`x-apiglow-hide`, `openapi.hide`) | `hide.test.js` | — |
