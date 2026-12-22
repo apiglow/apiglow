@@ -109,7 +109,7 @@ async function expectNoViolations(page, options) {
   await settle(page)
   const results = await scan(page, options)
   // The URL, because a single test sweeps several surfaces in a row.
-  logIncomplete(results, page.url().replace('http://localhost:4173', ''))
+  logIncomplete(results, page.url().replace(test.info().project.use.baseURL, ''))
   expect(violationSummary(results)).toEqual([])
 }
 

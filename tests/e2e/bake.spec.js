@@ -22,6 +22,7 @@ const pkg = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'))
 // reading would be flaky for a reason no failure message would name.
 let out = ''
 let site = ''
+const origin = () => test.info().project.use.baseURL
 
 // The bake writes where the CDN simulation serves it (scripts/preview-cdn.mjs),
 // next to a copy of the host page: that is the layout it publishes — the
@@ -30,7 +31,7 @@ let site = ''
 test.beforeAll(async () => {
   const dir = `tests/e2e/baked/w${test.info().parallelIndex}`
   out = join(repo, dir)
-  site = `http://localhost:4173/${dir}/app.html`
+  site = `${origin()}/${dir}/app.html`
 
   await rm(out, { recursive: true, force: true })
   await mkdir(out, { recursive: true })
@@ -59,7 +60,7 @@ test.beforeAll(async () => {
 async function hostPageConfig() {
   const host = await readFile(join(repo, 'tests/e2e/fixtures/app.html'), 'utf8')
   const inline = /<script id="api-doc-config"[^>]*>([\s\S]*?)<\/script>/.exec(host)[1]
-  return inline.replaceAll('"/tests/', '"http://localhost:4173/tests/')
+  return inline.replaceAll('"/tests/', `"${origin()}/tests/`)
 }
 
 test.describe('a snapshot with JavaScript disabled', () => {

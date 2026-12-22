@@ -11,9 +11,9 @@ import { tmpdir } from 'node:os'
 import { extname, join, normalize, sep } from 'node:path'
 import { createServer } from 'node:http'
 import { fileURLToPath } from 'node:url'
+import { port } from './preview-port.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const port = Number(process.env.PORT ?? 4173)
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const cdnPrefix = `/npm/${pkg.name}@${pkg.version}/`
 // Same tarball under a version that never moves. The e2e fixtures pin this one:

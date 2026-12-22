@@ -16,3 +16,4 @@ coverage/
 .env.*
 docs/upgrade/
 docs/plan/
+prose/

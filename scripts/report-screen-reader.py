@@ -17,7 +17,8 @@
 #
 # Requires: Linux, `orca`, `Xvfb`, and the Firefox the e2e toolchain already
 # downloaded (the distribution one is usually a confined snap, invisible to the
-# accessibility bus). Serve the app first: `npm run preview:cdn`.
+# accessibility bus). Serve the app first:
+# `PORT=4173 npm run preview:cdn`.
 #
 #   SR_URL=…    the page to walk (default: the CDN-preview demo)
 #   SR_ONLY=…   run only the acts whose title contains this, while iterating

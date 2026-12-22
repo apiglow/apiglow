@@ -15,19 +15,22 @@ npx playwright install --with-deps firefox webkit   # only for `test:e2e:all`
 
 | Command | What it does |
 |---|---|
+| `make check` | The gate, green before every commit: `biome ci`, invariants, public surface, version pins, unit tests, build, then the dist and syntax checks. Stops at the first failure |
+| `make full` | `make check`, then `npm run test:e2e`, perf budgets included |
 | `npm run dev` | Vite dev server (unbundled ESM sources) |
 | `npm test` | Vitest — pure core only |
 | `npm run test:e2e` | Playwright (Chromium) against the CDN simulation |
 | `npm run test:e2e:all` | The same suite on all five projects — three engines plus two emulated phones |
 | `npm run test:coverage` | Vitest + a coverage summary over the pure core |
 | `npm run build` | → `dist/app.js` + `dist/app.css` + `dist/i18n/*.json` + `dist/audit.js` + `dist/read-document.js` (+ `dist/cli.js`) |
-| `npm run preview:cdn` | build + `npm pack` + jsDelivr simulation on :4173 |
+| `npm run preview:cdn` | build + `npm pack` + jsDelivr simulation on :4173 — in a linked git worktree, on a port derived from its path, so that Playwright never tests another checkout's build. `PORT` overrides both |
 | `npm run check:invariants` | The cross-cutting rules a test suite cannot see (rules 1, 2, 5, 6, 9, 10, 12, 13, 14, 20) |
 | `npm run check:dist` | Post-build gate on `dist/`: exactly the expected JS files, no `document.currentScript`, every daisyUI theme, size budgets (rules 3, 4, 8, 14) |
 | `npm run check:surface` | Frozen public surfaces (tags, events, `apidoc…` names, i18n keys) against `public-surface.json`; `-- --update` accepts a deliberate change (CONVENTIONS.md) |
 | `npm run check:syntax` | `es-check` against the declared `browserslist` baseline — the built bundle parses on every supported browser |
+| `npm run check:version` | Every version pin a reader could copy agrees with `package.json` |
 | `npm run report:contrast` | **Informative, gates nothing**: contrast of the design layer's ink recipes on every shipped daisyUI theme, measured in a browser against `dist/app.css` (`--all` lists every pair). Needs a build |
-| `npm run report:speech` | **Informative, gates nothing**: drives a real Orca screen reader over the app by keyboard and prints what it says, step by step. Linux + `orca` + `Xvfb`; serve the app first (`npm run preview:cdn`). Also a CI job on manual dispatch (Actions → CI → Run workflow), where the transcript is the run summary |
+| `npm run report:speech` | **Informative, gates nothing**: drives a real Orca screen reader over the app by keyboard and prints what it says, step by step. Linux + `orca` + `Xvfb`; serve the app first (`PORT=4173 npm run preview:cdn`). Also a CI job on manual dispatch (Actions → CI → Run workflow), where the transcript is the run summary |
 | `npm run lint` | Biome — format check + lint |
 | `npm run lint:fix` | Biome — apply the safe fixes |
 | `npm run format` | Biome — reformat in place |
@@ -188,8 +191,9 @@ code out of feature PRs.
 every push to `main`, in two parallel jobs:
 
 - **quality** — `biome ci`, `npm run check:invariants`,
-  `npm run check:surface`, unit tests with coverage, `npm run build`, then
-  `npm run check:dist` on its output
+  `npm run check:surface`, `npm run check:version`, unit tests with coverage,
+  `npm run build`, then `npm run check:dist` and `npm run check:syntax` on its
+  output
 - **e2e** — one parallel job per browser binary, each running its desktop
   project and the mobile project that shares its binary. A push or a PR
   runs Chromium alone; Firefox and WebKit run when the workflow is
@@ -246,9 +250,9 @@ only history. Concretely, in every tracked file:
 - **No plans, todos or status banners in tracked docs.** A tracked
   document describes the current state of the project — being in the tree
   *is* the "implemented" statement, so no document says it. Plans,
-  roadmaps, in-progress specs and todo lists live in `docs/plan/`
-  (gitignored, like `docs/upgrade/`) and never enter a commit; what a
-  plan produces enters the tree as state documentation once it exists.
+  roadmaps, blueprints, in-progress specs and todo lists live in
+  `docs/plan/` and `prose/` (gitignored, like `docs/upgrade/`) and never
+  enter a commit; what a plan produces enters the tree as state documentation once it exists.
   Recorded decisions belong in a doc only when the rationale is technical
   or genuinely worth highlighting — never as a journal of choices.
 
@@ -283,7 +287,7 @@ file, key-synced with `en.json`.
   tests onto DOM components; don't test UI logic in Vitest.
 - Snapshots: when a change orphans or modifies snapshots, regenerate
   deliberately and review the diff — never a blind `-u`.
-- `npm test` must be green before any commit touching the core; run
+- `make check` must be green before any commit; run
   `npm run test:e2e` after any change to the build output, `package.json`
   `files`/`exports`, or distribution scripts (unit tests can't catch those).
 

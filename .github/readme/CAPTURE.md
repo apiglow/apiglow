@@ -8,7 +8,7 @@ captures: they live in `brand/`.
 ## Screenshots
 
 Captured with Playwright Chromium against the packed-tarball demo
-(`npm run preview:cdn`, http://127.0.0.1:4173): viewport **1440×900**,
+(`PORT=4173 npm run preview:cdn`, http://127.0.0.1:4173): viewport **1440×900**,
 `deviceScaleFactor` 2. Theme via `localStorage['apidoc:theme']` before load —
 `"apiglow"` and `"apiglow-dark"`, the signature pair a default install shows
 (the demo's host-defined `daisybrand` is a custom-theme showcase, not what the

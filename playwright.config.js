@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { port } from './scripts/preview-port.mjs'
 
 // Headless Chromium probes the D-Bus session bus at startup; under parallel
 // workers and repeated runs those probes pile up (spawned dbus daemons,
@@ -12,7 +13,7 @@ process.env.DBUS_SESSION_BUS_ADDRESS = '/dev/null'
 // e2e runs against the CDN simulation (npm run build + npm pack + static
 // server): it tests the actually-distributed bundle, not the dev sources.
 // The build is re-run every time the server starts; locally, a server
-// already running (npm run preview:cdn) is reused as-is to iterate faster.
+// already running in this checkout (npm run preview:cdn) is reused as-is to iterate faster.
 //
 // Several projects, but `npm run test:e2e` only ever runs `chromium`: the
 // matrix is a CI lever (and an opt-in `npm run test:e2e:all` locally), so a
@@ -47,7 +48,7 @@ export default defineConfig({
   // failure artifact carries (traces included, thanks to on-first-retry).
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${port}`,
     trace: 'on-first-retry',
     // Pinned, not inherited: the UI now boots in the language the browser asks
     // for, so a machine set to French would translate the whole suite out from
@@ -100,7 +101,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node scripts/preview-cdn.mjs',
-    port: 4173,
+    port,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

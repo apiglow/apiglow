@@ -12,6 +12,12 @@ work. Design rationale: `docs/architecture.md` §14. Contributor guide: `CONTRIB
 
 ## Commands
 
+- `make check` — the gate, green before every commit: `biome ci`,
+  `check:invariants`, `check:surface`, `check:version`, unit tests, build,
+  then `check:dist` and `check:syntax` on its output. What each one covers:
+  `CONTRIBUTING.md`
+- `make full` — the full gate: `make check`, then the Chromium e2e suite,
+  perf budgets included
 - `npm run dev` — Vite dev server (unbundled ESM sources)
 - `npm run build` — four passes that share nothing: the browser bundle
   (`dist/app.js`, `dist/app.css`, `dist/i18n/*.json`, `dist/fonts/`), the
@@ -19,19 +25,14 @@ work. Design rationale: `docs/architecture.md` §14. Contributor guide: `CONTRIB
   §14.8), the tolerant reader it loads only for a schema that failed its
   strict read (`dist/read-document.js`, §14.21) and the author-side CLI
   (`dist/cli.js`, shipped as the `apiglow` bin — `docs/seo.md` §4)
-- `npm test` — Vitest (pure core only); must be green before any commit
-  touching the core
+- `npm test` — Vitest (pure core only)
 - `npm run test:e2e` — Playwright (Chromium) against the CDN simulation;
   fixtures in `tests/e2e/fixtures/`
 - `npm run preview:cdn` — serves the packed tarball statically to simulate
   the CDN install; refuses to start if `demo/cdn-install.html` and
-  `package.json` disagree on the version
-- `npm run lint` / `npm run lint:fix` — Biome (format + lint); CI runs
-  `biome ci` and it must be green
-- `npm run check:invariants`, `check:dist`, `check:surface`, `check:syntax`,
-  `check:version` — the gates CI enforces on top of the suites; green unit
-  tests alone do not mean a change is committable. What each one covers:
-  `CONTRIBUTING.md`
+  `package.json` disagree on the version. It and Playwright share a port:
+  4173 in the main checkout, one of its own in a linked worktree, `PORT` wins
+- `npm run lint` / `npm run lint:fix` — Biome (format + lint)
 - `npm run release <version>` — the only way a version ships: bumps, promotes
   the `CHANGELOG.md` `Unreleased` section, syncs every pin, runs the fast
   gates, tags. The tag is what publishes (`docs/release.md`). A user-visible
@@ -160,12 +161,10 @@ enforced numbers (rule 14). The budget dismissed above is ours.
 
 ### The gates are the judge, and they already exist
 
-Biome (`biome ci`) at 0 diagnostics · `npm test` green · `npm run test:e2e`
-green on what the change touches · `check:invariants`, `check:dist`,
-`check:surface`, `check:syntax` green · bundle caps in
-`scripts/check-dist.mjs` and perf budgets in `tests/e2e/perf.spec.js` under
-budget (both ratcheted by `check:invariants` #18 — loosening one is a
-two-file commit). Below budget = done. We do not shave "a bit more".
+`make check` green · `npm run test:e2e` green on what the change touches ·
+bundle caps in `scripts/check-dist.mjs` and perf budgets in
+`tests/e2e/perf.spec.js` under budget (both ratcheted by `check:invariants`
+#18 — loosening one is a two-file commit). Below budget = done. We do not shave "a bit more".
 
 ### Size is a smell, never a limit
 
@@ -292,6 +291,14 @@ the next task reads the same text.
 - **Documents describe state, never history** (doctrine in
   `CONTRIBUTING.md`): no dates on decisions, no process narration, no
   references to documents outside the tree.
+- **This repository is public: blueprints and everything else under `prose/`
+  stay local** (gitignored). This overrides the commit steps of the skills.
+  Every write or removal under `prose/` is made in the main checkout (first
+  line of `git worktree list`) and never committed: a worktree holds only a
+  copy, deleted with it. So `/blueprint` writes in the main checkout's
+  `prose/b/`, and `/dev` removes the shipped blueprint there as well as from
+  its worktree. Commit subjects carry no `[bp:…]` tag, commit bodies no
+  `Decided-for-you:` or `Flagged-for-you:` line.
 - Comments carry only non-obvious rationale (comment policy in
   `CONTRIBUTING.md`). Existing comments are the design record — never strip
   them in a refactor.

@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] `npm test` is green
+- [ ] `make check` is green
 - [ ] `npm run test:e2e` is green (mandatory if the build output,
       `package.json` `files`/`exports`, or `scripts/` changed)
 - [ ] The feature/fix has at least one test (rule 16 — core → Vitest,
