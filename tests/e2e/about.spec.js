@@ -33,7 +33,7 @@ test('About states the license, what it reads, and what it bundles', async ({ pa
     ['JSON Schema $Ref Parser', '16.0.0'],
     ['js-yaml', '5.4.2'],
     ['Marked', '18.0.9'],
-    ['DOMPurify', '3.4.16'],
+    ['DOMPurify', '3.5.0'],
     ['highlight.js', '11.12.0'],
   ]) {
     const item = dialog(page).locator('li', { hasText: name }).first()

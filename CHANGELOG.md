@@ -18,10 +18,10 @@ promotes that section into a numbered one ([`docs/release.md`](docs/release.md))
 ### Security
 
 - A YAML schema can no longer stall the page with empty merge keys: the
-  bundled js-yaml is 5.4.2. DOMPurify moves to 3.4.16 — the advisory it
-  fixes needs `IN_PLACE` sanitizing and a hook, neither of which ApiGlow
-  uses — and the `undici` an `npm install apiglow` brings in, which the
-  browser bundle never loads, to 8.11.2.
+  bundled js-yaml is 5.4.2. DOMPurify moves to 3.5.0 — the advisories it
+  fixes need `SAFE_FOR_TEMPLATES`, `IN_PLACE` or XHTML parsing, none of
+  which ApiGlow uses. A fresh `npm install apiglow` brings in `undici`
+  8.12.2 or later, past its advisories; the browser bundle never loads it.
 
 ## [0.3.0] — 2026-10-02
 
