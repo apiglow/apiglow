@@ -3,7 +3,8 @@
 Settled decisions. **A line of this file is never re-litigated** — not in a
 review, not in a refactor pass, not by an agent hunting for consistency. If a
 question is not answered here, in CLAUDE.md, or in `docs/architecture.md`
-§14: choose the simplest option, write it down, it becomes law.
+§14: choose what serves the product best, the simplest option on a tie, write
+it down, it becomes law.
 
 Every entry is a decision, not a preference. "It would be nicer if…" is not a
 reason to change one.

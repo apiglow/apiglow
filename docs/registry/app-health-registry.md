@@ -2,8 +2,8 @@
 
 Maintained by `/audit`.
 One row per critical functional path — a path whose regression is silent
-for the maintainer but fatal for a user. Every `/app-health` run reads this
-file first and updates it last; it is what makes the runs idempotent.
+for the maintainer but fatal for a user. Every `/audit tests` run starts
+from this file; it is what makes the runs idempotent.
 
 **Active plan**: none
 
@@ -50,13 +50,13 @@ the surface, **red** = unguarded.
 
 **None.** Every row above is green, every invariant is enforced by a
 permanent check or carries a validated waiver, and no plan is active. The
-next `/app-health` run starts from a net with no known hole — its job is
+next `/audit tests` run starts from a net with no known hole — its job is
 drift, not backlog.
 
 The backlog that does exist is future surface, not a present hole:
 `docs/plan/scenarios-roadmap.md` (untracked — `docs/plan/` holds plans,
 never committed) describes work not
-yet written. It is no app-health gap today — but it will add rows
+yet written. It is no gap today — but it will add rows
 or widen existing ones the moment a workstream lands, and the run after
 that landing is the one that has to say so.
 
@@ -128,7 +128,7 @@ boundary, and the component renders fine in the demo.
 ## Waivers
 
 Gaps deliberately left unguarded. Each entry states its rationale and
-carries the user's validation; `/app-health` re-checks on every run that
+carries the user's validation; `/audit tests` re-checks on every run that
 the rationale still holds.
 
 - **A11y — color-contrast not gated** (documented in

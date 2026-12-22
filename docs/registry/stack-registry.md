@@ -2,8 +2,7 @@
 
 Maintained by `/audit`. The auditable extension of
 CLAUDE.md's "Stack (pinned)" section: one row per dependency and per
-platform dimension. Every `/upgrade-code` run reads this file first and
-updates it last. `Latest known` is only ever written from a source fetched
+platform dimension. Every `/audit deps` run starts from this file. `Latest known` is only ever written from a source fetched
 during a run — `—` means never checked online yet — and each row's pin was
 judged against the version that column records.
 
@@ -24,7 +23,7 @@ against `package.json`, so it goes green by itself once both move — but
 by hand. It covers six of the seven bundled credits — daisyUI, Tailwind,
 ref-parser, Marked, DOMPurify, highlight.js — and **omits `json-p3`**,
 which is bundled and credited like the rest; closing that gap is a
-guard-net question for `app-health`, not a pin question. The hand-edit
+guard-net question for `/audit tests`, not a pin question. The hand-edit
 applies to the daisyUI and Tailwind rows in the build table below as much
 as to the app rows, because both are bundled credits.
 
@@ -81,7 +80,7 @@ This is deliberately **narrower than the generic dep ritual**, which
 still holds elsewhere: an unexplained diff blocks a `dompurify`, `marked`
 or `vite` session. Reopens if a daisyUI bump ever ships a behavior change
 the suites miss — that would mean the guard net, not the ritual, is what
-needs work (route it to `app-health`).
+needs work (route it to `/audit tests`).
 
 ## Platform scope — browser APIs, JS language, targets
 

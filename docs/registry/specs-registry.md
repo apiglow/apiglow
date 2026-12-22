@@ -2,8 +2,7 @@
 
 Maintained by `/audit`.
 One row per format the app claims to support (CLAUDE.md rule 19). Every
-`/spec-sync` run reads this file first and updates it last; it is what makes
-the runs idempotent. `Latest known` is only ever written from a URL fetched
+`/audit deps` run starts from this file; it is what makes the runs idempotent. `Latest known` is only ever written from a URL fetched
 during a run — `—` means never checked online yet — and each row's claims
 were judged against the version that column records.
 
@@ -95,7 +94,7 @@ de-facto client config shape, and the flags/environment variables of each entry
 in `MCP_BRIDGES` (`src/export/mcp.js`) belong to that project. At the recorded
 state both match what `MCP_BRIDGES` emits (`OPENAPI_SPEC_PATH` /
 `API_BASE_URL` / `API_HEADERS`; `--spec` / `--targetUrl` / `--overlays` /
-`--headers`); a `/spec-sync` run re-checks them there:
+`--headers`); an `/audit deps` run re-checks them there:
 
 - https://github.com/ivo-toby/mcp-openapi-server (`@ivotoby/openapi-mcp-server`)
 - https://github.com/TykTechnologies/api-to-mcp (`@tyk-technologies/api-to-mcp`)
@@ -186,7 +185,7 @@ argument is already spent.
 
 Constructs of a supported spec version that we deliberately do not
 implement. Each entry states its rationale (rule 19: platform limitation or
-documented fallback) and carries the user's validation; `/spec-sync`
+documented fallback) and carries the user's validation; `/audit deps`
 re-checks on every run that the rationale still holds.
 
 **Arazzo — `xpath` success criteria** (the one standing waiver): supporting

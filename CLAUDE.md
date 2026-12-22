@@ -7,8 +7,9 @@ generated at runtime from an OpenAPI schema, distributed via CDN as a single
 `<script>`.
 
 **`docs/architecture.md` is the functional source of truth** (with
-`docs/scenarios.md` and `docs/multi-spec.md`). Read it before substantial
-work. Design rationale: `docs/architecture.md` §14. Contributor guide: `CONTRIBUTING.md`.
+`docs/scenarios.md` and `docs/multi-spec.md`). Before changing a part, read
+the sections that name it. Design rationale: `docs/architecture.md` §14.
+Contributor guide: `CONTRIBUTING.md`.
 
 ## Commands
 
@@ -49,7 +50,7 @@ does not use it.
 - Vanilla JS ESM, Web Components in **light DOM**, zero framework, zero
   state-management lib.
 - Runtime dependencies: `@apidevtools/json-schema-ref-parser`, `marked`,
-  `dompurify`, `highlight.js`, `json-p3`, `js-yaml`, plus what **spec/format work**
+  `dompurify`, `highlight.js`, `json-p3`, `yaml`, plus what **spec/format work**
   justifies
   (`docs/architecture.md` §14.2). A new one
   is allowed only if it reads/transforms/queries/emits a document of a
@@ -196,13 +197,10 @@ decision.
 
 ### Convergence
 
-Pass 1 inventories everything BEFORE writing, then applies it all at once —
-no drip-feeding. Pass 2 touches only what pass 1 explicitly deferred; no new
-findings. Pass 3 only if pass 2 broke something. Pass 4 does not exist — if
-the urge remains it is a rewrite, i.e. a human ticket, not a simplify run.
-Each pass ends with an explicit verdict: `STABLE` or `REMAINING: <items +
-target metric>`. A pass whose diff is < 5 % of the previous pass's →
-`STABLE` by default.
+A change is one `/dev` run: one build, one neutral review, one round of fixes,
+one commit, ending on `STABLE` or `REMAINING: <items>`. There is no second
+refactor pass over code that landed: the urge for one is a new change, with a
+justification from the list above.
 
 ### Accepted debt
 
@@ -225,8 +223,8 @@ that design is part of the job — never a filed TODO, never a permission
 question. If the feature ships cleanly on the existing design, the reshape
 is churn.
 
-- The reshape lands as its own commit with the gates green; the feature
-  goes on top as another. Never one mixed diff.
+- The reshape is a `/dev` run of its own, landed first with the gate green;
+  the feature is the next run. Never one mixed diff.
 - Reopening a frozen decision — `CONVENTIONS.md`, a frozen public surface, a
   `docs/architecture.md` §14 entry, the pinned dependency list — is a
   product decision, never a refactor. Ask, don't decide.
@@ -307,6 +305,9 @@ the next task reads the same text.
 - e2e validates the packed tarball: after touching the build config,
   `package.json` `files`/`exports`, or `scripts/`, run `npm run test:e2e`
   even if unit tests pass.
-- When a functional question isn't answered by `docs/`, prefer the simplest
-  option and record it (a `docs/architecture.md` §14 entry if the decision
-  is structural).
+- When a functional question isn't answered by `docs/`, pick the option that
+  serves the product best, the simplest one on a tie, and record it (a
+  `docs/architecture.md` §14 entry if the decision is structural).
+- `/audit` starts from the registries in `docs/registry/`: `app-health` for
+  `tests`, `code-health` for `code`, `stack` and `specs` for `deps`. What it
+  finds out of date there goes in its note, which `/fold` applies.

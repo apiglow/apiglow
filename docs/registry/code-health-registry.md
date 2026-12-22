@@ -1,13 +1,13 @@
 # Code health registry — debt dimensions and their baselines
 
 Maintained by `/audit`.
-One row per debt dimension. Every `/code-health` run re-measures each row
+One row per debt dimension. Every `/audit code` run re-measures each row
 and compares to `Baseline`; above baseline = new debt = a plan session.
 Baselines only tighten through actual cleanup — never loosen silently
 (an accepted threshold carries the user's validation and a rationale).
 
 Deliberate design choice: **no detector gates CI** — debt is
-measured at `/code-health` runs only. Every dimension a script can judge
+measured at `/audit code` runs only. Every dimension a script can judge
 is wired as a `health:*` npm script; `npm run health` runs all six in
 one pass. The six rows still reading `manual` are the ones no cheap
 script judges honestly (idiom drift, dead defensive branches, test-code
@@ -16,8 +16,7 @@ health, unused deps, wasted work, altitude) — they stay a reading sweep.
 The wasted-work and altitude rows exist to close a coverage gap against
 `/simplify`: its efficiency and altitude angles have their recurring
 counterpart here, so those defects are findable by the audit, not only
-while reviewing a diff. Their bar is deliberately narrow (see the skill's
-**The bar**): wasted work counts only on a hot, startup, or budget-covered
+while reviewing a diff. Their bar is deliberately narrow: wasted work counts only on a hot, startup, or budget-covered
 path, and altitude findings enter plans as `structural`. Wasted work
 currently reads empty (its one recorded instance left the code); altitude
 fired its recorded reopen condition, was read in full and came back an
